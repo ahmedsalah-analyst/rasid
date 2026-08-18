@@ -1,0 +1,12 @@
+flask
+flask-limiter
+pandas
+sqlalchemy
+bcrypt
+openpyxl
+
+# MySQL support
+pymysql
+
+# Production WSGI server (بدل خادم التطوير app.run)
+waitress

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rasid</title>
+    <link rel="icon" type="image/png" href="/img/logo.PNG" />
+
+    <!-- ── PWA: تثبيت على الموبايل + شكل تطبيق ── -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#022c22" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Rasid" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+
+    <!-- شاشات إطلاق iPhone (splash) — تجربة فتح نضيفة بدل الشاشة البيضا -->
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/splash/iphone-750x1334.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/splash/iphone-828x1792.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1125x2436.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1242x2208.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1242x2688.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1170x2532.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1284x2778.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1179x2556.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1290x2796.png" />
+
+    <!-- Fonts & Icons (مستضافة محليًا — مستقلة عن الإنترنت) -->
+    <link rel="stylesheet" href="/vendor/fonts/tajawal.css" />
+    <link rel="stylesheet" href="/vendor/fontawesome/all.min.css" />
+
+    <!-- App CSS -->
+    <link rel="stylesheet" href="/shared/tokens.css" />
+    <link rel="stylesheet" href="/home/main.css" />
+    <link rel="stylesheet" href="/vendor/fonts/material-symbols.css" />
+
+    <link rel="stylesheet" href="/home/index.css" />
+</head>
+<body>
+
+    <!-- ── خلفية الفيديو ── -->
+    <div class="video-background">
+        <video id="bg-video" autoplay muted loop playsinline>
+            <source src="img/background.mp4" type="video/mp4" />
+        </video>
+        <div class="video-overlay"></div>
+    </div>
+
+    <!-- ── الحاوية الرئيسية ── -->
+    <div class="app-container" id="app-container">
+
+        <!-- الهيدر -->
+        <header class="main-header">
+            <div class="logo-wrapper">
+                <img src="img/logo.PNG" alt="Rasid Logo" class="logo-img" />
+                <h1>Rasid</h1>
+            </div>
+        </header>
+
+        <!-- ── زر اللغة + زر التعليمات (تحت اللوجو) ── -->
+        <div id="top-controls">
+            <!-- قائمة الحساب (أفاتار) -->
+            <div id="user-menu">
+                <!-- الأزرار الأصلية (مخفية) جوّه القائمة — عشان النقر البرمجي عليها ما يقفلش القائمة -->
+                <button id="help-btn" class="hidden" title="عرض/إخفاء التعليمات"><i class="fa-solid fa-circle-question"></i></button>
+                <button id="lang-btn" title="Switch language"><i class="fa-solid fa-globe"></i></button>
+                <button id="theme-btn" class="hidden" title="الوضع الفاتح/الداكن">🌙</button>
+
+                <button id="user-menu-btn" title="حسابي" aria-haspopup="true">
+                    <i class="fa-solid fa-circle-user"></i>
+                    <i class="fa-solid fa-chevron-down um-caret"></i>
+                    <b id="um-avatar-badge" class="um-badge hidden"></b>
+                </button>
+                <div id="user-menu-dropdown" class="hidden">
+                    <div class="um-header um-auth-only um-hidden">
+                        <i class="fa-solid fa-circle-user um-big"></i>
+                        <div class="um-id">
+                            <div id="um-name">—</div>
+                            <div id="um-role"></div>
+                        </div>
+                    </div>
+                    <div class="um-lastlogin um-auth-only um-hidden" id="um-lastlogin"></div>
+                    <div class="um-lastlogin um-auth-only um-hidden" id="um-sessiontimer"></div>
+                    <button class="um-item" id="um-lang">
+                        <i class="fa-solid fa-globe"></i><span id="um-lang-label">اللغة</span><b id="um-lang-val"></b>
+                    </button>
+                    <button class="um-item" id="um-theme">
+                        <i class="fa-solid fa-moon"></i><span id="um-theme-label">الوضع الداكن</span><b id="um-theme-val"></b>
+                    </button>
+                    <button class="um-item um-auth-only um-hidden" id="um-help">
+                        <i class="fa-solid fa-circle-question"></i><span id="um-help-label">المساعدة</span>
+                    </button>
+                    <div class="um-sep um-auth-only um-hidden"></div>
+                    <button class="um-item um-auth-only um-hidden" id="um-notifs">
+                        <i class="fa-solid fa-bell"></i><span id="um-notifs-label">الإشعارات</span><b id="um-notifs-count" class="um-count hidden"></b>
+                    </button>
+                    <button class="um-item um-auth-only um-hidden" id="um-activity">
+                        <i class="fa-solid fa-clock-rotate-left"></i><span id="um-activity-label">سجل نشاطي</span>
+                    </button>
+                    <button class="um-item um-auth-only um-hidden" id="um-sessions">
+                        <i class="fa-solid fa-desktop"></i><span id="um-sessions-label">الجلسات النشطة</span>
+                    </button>
+                    <div class="um-sep um-auth-only um-hidden"></div>
+                    <button class="um-item um-auth-only um-hidden" id="um-profile">
+                        <i class="fa-solid fa-id-card"></i><span id="um-profile-label">الملف الشخصي</span>
+                    </button>
+                    <button class="um-item um-auth-only um-hidden" id="um-changepw">
+                        <i class="fa-solid fa-key"></i><span id="um-changepw-label">تغيير كلمة المرور</span>
+                    </button>
+                    <button class="um-item um-auth-only um-hidden" id="um-shortcuts">
+                        <i class="fa-solid fa-keyboard"></i><span id="um-shortcuts-label">اختصارات لوحة المفاتيح</span>
+                    </button>
+                    <button class="um-item um-auth-only um-hidden" id="um-about">
+                        <i class="fa-solid fa-circle-info"></i><span id="um-about-label">عن النظام</span>
+                    </button>
+                    <a class="um-item um-auth-only um-hidden" id="um-support" href="#">
+                        <i class="fa-solid fa-headset"></i><span id="um-support-label">الدعم الفني</span>
+                    </a>
+                    <a class="um-item um-admin-only um-hidden" id="um-admin" href="#" target="_blank" rel="noopener">
+                        <i class="fa-solid fa-user-shield"></i><span id="um-admin-label">لوحة الأدمن</span>
+                    </a>
+                    <div class="um-sep um-auth-only um-hidden"></div>
+                    <button class="um-item um-danger um-auth-only um-hidden" id="um-logout">
+                        <i class="fa-solid fa-right-from-bracket"></i><span id="um-logout-label">تسجيل الخروج</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- أيقونتا الأدمن (مؤشرات + آخر نشاط) جمب شعار الحساب — تظهر للأدمن في الرئيسية فقط -->
+            <div class="ws-corner hidden" id="ws-corner">
+                <button class="ws-cbtn" id="ws-stats-btn" title="المؤشرات"><i class="fa-solid fa-chart-simple"></i></button>
+                <button class="ws-cbtn" id="ws-recent-btn" title="آخر النشاط"><i class="fa-solid fa-clock-rotate-left"></i></button>
+            </div>
+        </div>
+
+        <!-- ── لوحة التعليمات ── -->
+        <div id="help-panel" class="hidden">
+            <div class="help-panel-header">
+                <h3 id="help-title">التعليمات</h3>
+                <button id="help-close-btn" title="إغلاق التعليمات">&times;</button>
+            </div>
+            <!-- القائمة بتتعبّى من HOME_HELP في main/index.js (عربي/إنجليزي) -->
+            <ul id="help-list"></ul>
+        </div>
+
+        <!-- الكارت الزجاجي -->
+        <div class="glass-card">
+
+            <!-- ══ قسم تسجيل الدخول ══ -->
+            <section id="login-section">
+                <form class="auth-form" id="login-form" autocomplete="off">
+
+                    <div class="input-group">
+                        <input
+                            type="text"
+                            id="username"
+                            name="username"
+                            placeholder="Username"
+                            autocomplete="username"
+                            required
+                        />
+                        <i class="fa-solid fa-user input-icon"></i>
+                    </div>
+
+                    <div class="input-group">
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Password"
+                            autocomplete="current-password"
+                            required
+                        />
+                        <i class="fa-solid fa-lock input-icon"></i>
+                    </div>
+
+                    <div class="form-actions">
+                        <label class="remember-me">
+                            <input type="checkbox" id="remember-me" />
+                            <span id="remember-label">Remember me</span>
+                        </label>
+                    </div>
+
+                    <p id="login-error"></p>
+
+                    <button type="submit" class="submit-btn" id="login-btn" title="تسجيل الدخول بالحساب">
+                        Sign In
+                    </button>
+
+                </form>
+            </section>
+
+            <!-- ══ قسم الـ Workspace ══ -->
+            <section id="workspace-section" class="hidden">
+
+                <div class="ws-pop" id="ws-stats-pop" hidden></div>
+                <div class="ws-pop" id="ws-recent-pop" hidden></div>
+
+                <p class="welcome-msg">
+                    <span id="welcome-text">Welcome, </span><span id="user-name"></span>
+                </p>
+
+                <div class="grid-container" id="grid-container">
+                    <!-- الأيقونات تتحمّل من الـ API -->
+                </div>
+
+            </section>
+
+        </div><!-- /glass-card -->
+    </div><!-- /app-container -->
+
+    <!-- ── بادج حالة الاتصال بالداتابيز — ثابت وظاهر في كل الصفحات ── -->
+    <div id="ce-status-badge" title="بيوضّح هل الاتصال بقاعدة البيانات شغال دلوقتي ولا لأ">
+        <div class="status-dot"></div>
+        <span id="ce-status-text">Checking...</span>
+    </div>
+
+    <!-- ── إظهار/إخفاء السايدبار: حافة حسّاسة (ديسكتوب) + زر (موبايل) — تظهر داخل صفحة فقط ── -->
+    <div id="sidebar-edge" aria-hidden="true"></div>
+    <button id="sidebar-handle" type="button" aria-label="إظهار/إخفاء القائمة" title="القائمة">
+        <i class="fa-solid fa-chevron-right"></i>
+    </button>
+
+    <!-- ── منطقة عرض الصفحة المفتوحة (Cost / Cost Entry) ── -->
+    <div id="frame-container" class="hidden">
+        <div id="frame-topbar">
+            <button id="frame-close-btn" title="الرجوع للرئيسية">
+                <i class="fa-solid fa-arrow-left"></i> الرئيسية
+            </button>
+        </div>
+        <iframe id="content-frame" title="محتوى الصفحة"></iframe>
+    </div>
+
+    <!-- ── منطقة الإشعارات ── -->
+    <div class="notif-container" id="notif-container"></div>
+
+    <!-- ── مودال تغيير كلمة المرور ── -->
+    <div id="pw-modal" class="hidden">
+        <div class="pw-card">
+            <h3 id="pw-title">تغيير كلمة المرور</h3>
+            <input type="password" id="pw-current" placeholder="كلمة المرور الحالية" autocomplete="current-password" />
+            <input type="password" id="pw-new" placeholder="كلمة المرور الجديدة" autocomplete="new-password" />
+            <input type="password" id="pw-confirm" placeholder="تأكيد كلمة المرور الجديدة" autocomplete="new-password" />
+            <p id="pw-msg"></p>
+            <div class="pw-actions">
+                <button id="pw-cancel" class="pw-btn-outline">إلغاء</button>
+                <button id="pw-save" class="pw-btn-primary">حفظ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── مودال عام لقائمة الحساب (سجل نشاطي/الجلسات/الملف/عن النظام/الاختصارات/الإشعارات) ── -->
+    <div id="acct-modal" class="hidden">
+        <div class="acct-card">
+            <div class="acct-head">
+                <h3 id="acct-title">—</h3>
+                <button id="acct-close" title="إغلاق">&times;</button>
+            </div>
+            <div id="acct-body"></div>
+        </div>
+    </div>
+
+    <!-- ── فوتر: اسم النظام + رقم الإصدار ── -->
+    <footer id="app-version-bar">
+        Rasid · <span id="app-version">v1.0.0</span> · © 2026
+    </footer>
+
+    <script src="/shared/session.js"></script>
+    <script src="/home/index.js"></script>
+
+    <!-- تسجيل الـ Service Worker (PWA) — بيتجاهل بهدوء لو المتصفح مبيدعمش -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/service-worker.js").catch(function () {});
+        });
+      }
+    </script>
+
+</body>
+</html>

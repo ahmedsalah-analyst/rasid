@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>User Management</title>
+    <meta name="robots" content="noindex, nofollow" />
+
+    <link href="/vendor/fonts/tajawal.css" rel="stylesheet" />
+    <link rel="stylesheet" href="/vendor/fontawesome/all.min.css" />
+    <link rel="stylesheet" href="/shared/tokens.css" />
+    <link rel="stylesheet" href="/admin/panel.css" />
+    <script src="/shared/theme.js"></script>
+</head>
+<body>
+
+    <div class="notif-container" id="notif-container"></div>
+
+    <!-- ══ بوابة الدخول ══ -->
+    <div id="login-gate">
+        <div class="gate-card">
+            <button type="button" class="admin-lang-btn gate-lang" title="العربية / English"><i class="fa-solid fa-globe"></i></button>
+            <i class="fa-solid fa-user-shield"></i>
+            <h1 data-i18n="usersTitle">إدارة المستخدمين</h1>
+            <p id="gate-error"></p>
+            <div class="pw-field">
+                <input type="password" id="gate-password" placeholder="Password" autocomplete="off" />
+                <button type="button" id="gate-pw-toggle" data-i18n-title="pwToggle" title="إظهار/إخفاء الباسورد"><i class="fa-solid fa-eye"></i></button>
+            </div>
+            <button id="gate-btn" data-i18n="gateBtn">دخول</button>
+        </div>
+    </div>
+
+    <!-- ══ لوحة الإدارة ══ -->
+    <div id="panel">
+        <div class="topbar">
+            <h1><i class="fa-solid fa-user-shield"></i> <span data-i18n="usersTitle">إدارة المستخدمين</span></h1>
+            <div class="topbar-actions">
+                <button class="btn-logout" id="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> <span data-i18n="logout">خروج</span></button>
+                <button class="admin-lang-btn" id="admin-theme-btn" title="الوضع الفاتح/الداكن" style="font-size:1rem;">🌙</button>
+                <button class="admin-lang-btn" title="العربية / English"><i class="fa-solid fa-globe"></i></button>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="card collapsible">
+                <h2 data-icon="fa-user-plus" data-i18n="addUser">إضافة مستخدم جديد</h2>
+                <div class="form-grid">
+                    <div class="field">
+                        <label data-i18n="lblUsername">Username</label>
+                        <input type="text" id="new-username" autocomplete="off" />
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lblName">Name</label>
+                        <input type="text" id="new-name" autocomplete="off" />
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lblPassword">Password</label>
+                        <input type="password" id="new-password" autocomplete="off" />
+                        <p style="font-size:0.72rem; color:var(--text-muted); margin-top:6px;">8 أحرف على الأقل مع حرف كبير + صغير + رقم + رمز</p>
+                    </div>
+                    <div class="field">
+                        <label data-i18n="lblPermissions">Permissions</label>
+                        <select id="new-permissions">
+                            <option value="viewer">viewer</option>
+                            <option value="editor">editor</option>
+                            <option value="admin">admin</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field" style="margin-top:12px;">
+                    <label><span data-i18n="lblAllowedTables">Allowed Tables</span> <span style="text-transform:none; letter-spacing:0;" data-i18n="allowedHint">(فاضي = admin بس هيشوف كل الجداول تلقائي)</span></label>
+                    <input type="text" id="new-allowed-tables" data-i18n-ph="allowedPh" placeholder="مثال: المشاريع, مركز التكلفة, التحليل النهائي" autocomplete="off" />
+                    <p id="available-tables-hint" style="font-size:0.72rem; color:var(--text-muted); margin-top:6px;"></p>
+                </div>
+                <div class="field" style="margin-top:12px;">
+                    <label style="display:flex; align-items:center; gap:8px; text-transform:none; letter-spacing:0; cursor:pointer;">
+                        <input type="checkbox" id="new-idle-exempt" style="width:auto;" />
+                        <span>إعفاء من الخروج التلقائي بسبب الخمول</span>
+                    </label>
+                </div>
+                <br />
+                <button class="btn-primary" id="add-user-btn" style="width:auto; padding:10px 28px;">
+                    <i class="fa-solid fa-user-plus"></i> <span data-i18n="addBtn">إضافة</span>
+                </button>
+            </div>
+
+            <div class="card collapsible">
+                <h2 data-icon="fa-users" data-i18n="currentUsers">المستخدمين الحاليين</h2>
+                <div class="table-scroll">
+                    <table id="users-table">
+                        <thead>
+                            <tr>
+                                <th data-i18n="lblUsername">Username</th>
+                                <th data-i18n="lblName">Name</th>
+                                <th data-i18n="lblPermissions">Permissions</th>
+                                <th data-i18n="lblAllowedTables">Allowed Tables</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-tbody"></tbody>
+                    </table>
+                </div>
+                <div class="empty-state hidden" id="users-empty" data-i18n="noUsers">مفيش مستخدمين لسه</div>
+            </div>
+
+            <!-- ══ سلة المحذوفات (استرجاع soft-delete) ══ -->
+            <div class="card collapsible">
+                <h2 data-icon="fa-trash-arrow-up" data-i18n="trashTitle">سلة المحذوفات (استرجاع)</h2>
+                <div class="field" style="max-width:340px;">
+                    <label data-i18n="trashTable">الجدول</label>
+                    <select id="del-table"></select>
+                </div>
+                <div class="table-scroll" style="margin-top:12px;">
+                    <table id="deleted-table">
+                        <thead>
+                            <tr>
+                                <th data-i18n="trashKey">المفتاح</th>
+                                <th data-i18n="trashDesc">الوصف</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="deleted-tbody"></tbody>
+                    </table>
+                </div>
+                <div class="empty-state hidden" id="deleted-empty" data-i18n="trashEmpty">مفيش صفوف محذوفة</div>
+            </div>
+
+            <!-- ══ سجل التعديلات (Audit Log) ══ -->
+            <div class="card collapsible">
+                <h2 data-icon="fa-clock-rotate-left" data-i18n="auditTitle">سجل التعديلات (Audit Log)</h2>
+                <div class="audit-filters">
+                    <div class="field">
+                        <label data-i18n="fltTable">الجدول</label>
+                        <select id="audit-table"><option value="" data-i18n="optAll">الكل</option></select>
+                    </div>
+                    <div class="field">
+                        <label data-i18n="fltUser">المستخدم</label>
+                        <input type="text" id="audit-user" data-i18n-ph="fltUserPh" placeholder="اسم المستخدم / direct" list="audit-users-list" autocomplete="off" />
+                        <datalist id="audit-users-list"></datalist>
+                    </div>
+                    <div class="field">
+                        <label data-i18n="fltOperation">العملية</label>
+                        <select id="audit-operation">
+                            <option value="" data-i18n="optAll">الكل</option>
+                            <option value="INSERT">INSERT</option>
+                            <option value="UPDATE">UPDATE</option>
+                            <option value="DELETE">DELETE</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label data-i18n="fltFrom">من تاريخ</label>
+                        <input type="date" id="audit-from" />
+                    </div>
+                    <div class="field">
+                        <label data-i18n="fltTo">إلى تاريخ</label>
+                        <input type="date" id="audit-to" />
+                    </div>
+                    <button class="btn-primary" id="audit-search-btn">
+                        <i class="fa-solid fa-magnifying-glass"></i> <span data-i18n="searchBtn">بحث</span>
+                    </button>
+                </div>
+
+                <div class="audit-table-wrap">
+                    <table id="audit-table-el">
+                        <thead>
+                            <tr>
+                                <th data-i18n="thTime">الوقت</th>
+                                <th data-i18n="thTable">الجدول</th>
+                                <th data-i18n="thOperation">العملية</th>
+                                <th>PK</th>
+                                <th data-i18n="thChanges">التغييرات</th>
+                                <th data-i18n="thUser">المستخدم</th>
+                            </tr>
+                        </thead>
+                        <tbody id="audit-tbody"></tbody>
+                    </table>
+                    <div class="empty-state hidden" id="audit-empty" data-i18n="noAudit">مفيش سجلات مطابقة</div>
+                </div>
+
+                <div class="audit-pager">
+                    <button class="btn-outline" id="audit-prev" data-i18n="prev">السابق</button>
+                    <span id="audit-pageinfo"></span>
+                    <button class="btn-outline" id="audit-next" data-i18n="next">التالي</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ Modal تغيير الباسورد ══ -->
+    <div id="pw-modal">
+        <div class="modal-card">
+            <h3><span data-i18n="pwModalTitle">تغيير الباسورد لـ</span> <span id="pw-modal-username"></span></h3>
+            <input type="password" id="pw-modal-input" data-i18n-ph="newPwPh" placeholder="الباسورد الجديد" autocomplete="off" />
+            <div class="modal-actions">
+                <button class="btn-outline" id="pw-modal-cancel" data-i18n="cancel">إلغاء</button>
+                <button class="btn-primary" id="pw-modal-save" data-i18n="save">حفظ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ Modal تعديل الجداول المسموحة ══ -->
+    <div id="tables-modal">
+        <div class="modal-card" style="width:400px;">
+            <h3><span data-i18n="tablesModalTitle">الجداول المسموحة لـ</span> <span id="tables-modal-username"></span></h3>
+            <div id="tables-modal-chips" class="tm-chips"></div>
+            <input type="text" id="tables-modal-search" class="tm-search" placeholder="بحث في الجداول..." autocomplete="off" />
+            <div id="tables-modal-list" class="tm-list"></div>
+            <p style="font-size:0.72rem; color:var(--text-muted); margin-top:6px;" id="tables-modal-hint"></p>
+            <div class="modal-actions">
+                <button class="btn-outline" id="tables-modal-cancel" data-i18n="cancel">إلغاء</button>
+                <button class="btn-primary" id="tables-modal-save" data-i18n="save">حفظ</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/shared/i18n.js"></script>
+    <script src="/shared/confirm-modal.js"></script>
+    <script src="/admin/panel.js"></script>
+    <script>
+        // الوضع الفاتح/الداكن (موحّد عبر الصفحات)
+        pzTheme.wire("admin-theme-btn", function (t) {
+            document.getElementById("admin-theme-btn").textContent = t === "dark" ? "☀️" : "🌙";
+        });
+    </script>
+
+</body>
+</html>

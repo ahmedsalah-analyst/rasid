@@ -1,0 +1,419 @@
+:root {
+    --bg-body: #F4F5F7;
+    --bg-card: #ffffff;
+    --bg-header: #074237;
+    --text-main: #3A3A3A;
+    --text-muted: var(--pz-text-muted, #4b5563);
+    --border-color: var(--pz-border, #e2e8f0);
+    --primary-green: #074237;
+    --teal-card: #1F9E89;
+    --white: #ffffff;
+    --success-color: #10b981;
+    --danger-color: #ef4444;
+    --shadow-sm: var(--pz-shadow-sm);
+    --shadow-md: var(--pz-shadow-md);
+    --shadow-lg: var(--pz-shadow-lg);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: 'Tajawal', sans-serif;
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    min-height: 100vh;
+}
+
+/* ── Login gate ── */
+#login-gate {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.gate-card {
+    background: var(--bg-card);
+    border-radius: 16px;
+    box-shadow: var(--shadow-lg);
+    padding: 40px 36px;
+    width: 340px;
+    text-align: center;
+}
+.gate-card i.fa-user-shield { font-size: 2.2rem; color: var(--primary-green); margin-bottom: 14px; }
+.gate-card h1 { font-size: 1.15rem; font-weight: 800; margin-bottom: 22px; }
+.gate-card input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+}
+.gate-card input:focus { border-color: var(--primary-green); }
+.pw-field { position: relative; margin-bottom: 14px; }
+.pw-field input { margin-bottom: 0; padding-left: 40px; direction: ltr; text-align: left; }
+/* لازم #gate-pw-toggle (ID) عشان يكسب معركة الـ specificity قدام
+   .gate-card button (نفس عدد النقط: كلاس + عنصر) اللي بتحط
+   width:100% و background أخضر مصمّمة أصلاً لزرار "دخول" بس */
+#gate-pw-toggle {
+    position: absolute;
+    left: 4px; top: 50%; transform: translateY(-50%);
+    width: 30px; height: 30px;
+    border: none; background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0;
+}
+#gate-pw-toggle:hover { color: var(--primary-green); background: transparent; }
+.gate-card button, .btn-primary {
+    width: 100%;
+    padding: 12px;
+    background: var(--primary-green);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.gate-card button:hover, .btn-primary:hover { background: var(--teal-card); }
+#gate-error { color: var(--danger-color); font-size: 0.8rem; margin-bottom: 10px; min-height: 1.1em; }
+
+/* ── Management shell ── */
+#panel { display: none; min-height: 100vh; }
+.topbar {
+    background: var(--bg-header);
+    color: var(--white);
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: var(--shadow-md);
+    /* نثبّت اتجاه الشريط العلوي LTR: العنوان يسار وأزرار التحكم يمين دايمًا،
+       عشان ماتتحركش الأزرار لما نبدّل لغة الصفحة (المحتوى تحت بيفضل RTL عادي) */
+    direction: ltr;
+}
+.topbar h1 { font-size: 1.2rem; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+.btn-logout {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.25);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.82rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.btn-logout:hover { background: rgba(255,255,255,0.22); }
+
+.content { max-width: 900px; margin: 0 auto; padding: 30px 24px; }
+
+.card {
+    background: var(--bg-card);
+    border-radius: 14px;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border-color);
+    padding: 24px;
+    margin-bottom: 24px;
+}
+.card h2 { font-size: 1rem; font-weight: 800; margin-bottom: 18px; color: var(--primary-green); }
+
+/* ── كروت قابلة للطي ── */
+.card.collapsible > h2.card-h {
+    cursor: pointer; user-select: none; margin-bottom: 0;
+    display: flex; align-items: center; gap: 10px;
+}
+.card.collapsible > h2.card-h .card-ico { width: 22px; text-align: center; }
+.card.collapsible > h2.card-h .card-title { flex: 1; }
+.card.collapsible > h2.card-h .card-chev {
+    margin-inline-start: auto; font-size: 0.8rem; opacity: 0.65;
+    transition: transform 0.22s ease;
+}
+.card.collapsible.open > h2.card-h .card-chev { transform: rotate(180deg); }
+.card.collapsible > .card-body {
+    overflow: hidden; margin-top: 18px;
+}
+.card.collapsible:not(.open) > .card-body { display: none; }
+.card.collapsible:not(.open) { padding-bottom: 20px; }
+.card.collapsible > h2.card-h:hover .card-title { text-decoration: underline; text-underline-offset: 3px; }
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    align-items: end;
+}
+.form-grid .field { display: flex; flex-direction: column; gap: 6px; }
+.form-grid label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); }
+.form-grid input, .form-grid select {
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.88rem;
+    outline: none;
+}
+.form-grid input:focus, .form-grid select:focus { border-color: var(--primary-green); }
+.form-grid button { grid-column: span 1; padding: 10px; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: right; padding: 12px 10px; font-size: 0.88rem; border-bottom: 1px solid var(--border-color); }
+th { color: var(--text-muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; }
+td.perm-admin  { color: var(--danger-color); font-weight: 700; }
+td.perm-editor { color: #b45309; font-weight: 700; }
+td.perm-viewer { color: var(--text-muted); font-weight: 700; }
+
+.row-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.btn-icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted);
+    transition: background 0.2s, color 0.2s;
+}
+.btn-icon:hover { background: var(--bg-body); }
+.btn-icon.danger:hover { color: var(--danger-color); border-color: var(--danger-color); }
+.btn-icon.primary:hover { color: var(--primary-green); border-color: var(--primary-green); }
+
+.empty-state { text-align: center; padding: 30px; color: var(--text-muted); font-size: 0.88rem; }
+
+/* ── Modal (change password / edit allowed tables) ── */
+#pw-modal, #tables-modal {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    align-items: center; justify-content: center;
+    z-index: 200;
+}
+#pw-modal.show, #tables-modal.show { display: flex; }
+.modal-card {
+    background: var(--bg-card);
+    border-radius: 14px;
+    padding: 26px;
+    width: 320px;
+    box-shadow: var(--shadow-lg);
+}
+.modal-card h3 { font-size: 0.95rem; margin-bottom: 14px; }
+.modal-card input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.88rem;
+    outline: none;
+}
+.modal-card input:focus { border-color: var(--primary-green); }
+
+/* ── منتقي الجداول (chips + checkboxes) ── */
+.tm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; min-height: 30px; }
+.tm-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--primary-green); color: #fff;
+    border-radius: 14px; padding: 4px 6px 4px 12px; font-size: 0.8rem; font-weight: 600;
+}
+.tm-chip button {
+    background: rgba(255,255,255,0.22); border: none; color: #fff; cursor: pointer;
+    width: 18px; height: 18px; border-radius: 50%; line-height: 1; font-size: 0.9rem;
+    display: flex; align-items: center; justify-content: center;
+}
+.tm-chip button:hover { background: rgba(255,255,255,0.4); }
+.tm-empty { color: var(--text-muted); font-size: 0.8rem; }
+.tm-search { width: 100%; padding: 9px 12px; border: 1px solid var(--border-color);
+    border-radius: 8px; font-family: 'Tajawal', sans-serif; font-size: 0.85rem; outline: none; }
+.tm-search:focus { border-color: var(--primary-green); }
+.tm-list {
+    margin-top: 8px; max-height: 220px; overflow-y: auto;
+    border: 1px solid var(--border-color); border-radius: 8px;
+}
+.tm-row {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer;
+    font-size: 0.85rem; border-bottom: 1px solid var(--border-color);
+}
+.tm-row:last-child { border-bottom: none; }
+.tm-row:hover { background: var(--bg-body); }
+.tm-row input { width: auto; accent-color: var(--primary-green); cursor: pointer; }
+
+.modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+.btn-outline {
+    flex: 1;
+    padding: 10px;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-family: 'Tajawal', sans-serif;
+    cursor: pointer;
+}
+
+/* ── Notifications ── */
+.notif-container {
+    position: fixed; top: 20px; left: 20px;
+    display: flex; flex-direction: column; gap: 10px;
+    z-index: 1000; pointer-events: none;
+}
+.notif {
+    min-width: 240px; max-width: 360px;
+    padding: 14px 20px; border-radius: 10px;
+    font-size: 0.88rem; font-weight: 500;
+    color: var(--text-main);
+    background: var(--bg-card);
+    border-right: 4px solid transparent;
+    box-shadow: var(--shadow-lg);
+    opacity: 0; transform: translateX(-120%);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.notif.show { opacity: 1; transform: translateX(0); }
+.notif-ok { border-right-color: var(--success-color); }
+.notif-error { border-right-color: var(--danger-color); }
+
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.hidden { display: none; }
+
+/* ── Audit Log ── */
+.audit-filters {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr) auto;
+    gap: 10px;
+    align-items: end;
+    margin-bottom: 18px;
+}
+.audit-filters .field { display: flex; flex-direction: column; gap: 6px; }
+.audit-filters label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); }
+.audit-filters input, .audit-filters select {
+    padding: 9px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 0.85rem;
+    outline: none;
+}
+.audit-filters input:focus, .audit-filters select:focus { border-color: var(--primary-green); }
+.audit-filters #audit-search-btn { width: auto; padding: 9px 20px; height: fit-content; }
+
+.audit-table-wrap { overflow-x: auto; }
+#audit-table-el td { vertical-align: top; }
+#audit-table-el .audit-time,
+#audit-table-el .audit-user-cell { white-space: nowrap; font-size: 0.78rem; }
+#audit-table-el .audit-pk { font-size: 0.8rem; color: var(--text-muted); }
+
+.audit-op { font-weight: 700; font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+.audit-op-INSERT { color: var(--success-color); background: rgba(16,185,129,0.12); }
+.audit-op-UPDATE { color: #2980B9;             background: rgba(41,128,185,0.12); }
+.audit-op-DELETE { color: var(--danger-color); background: rgba(239,68,68,0.12); }
+
+.audit-changes { max-height: 130px; overflow-y: auto; font-size: 0.78rem; min-width: 220px; }
+.audit-change-line { padding: 2px 0; line-height: 1.5; }
+.audit-col   { color: var(--text-muted); }
+.audit-old   { color: var(--danger-color); }
+.audit-new   { color: var(--success-color); }
+.audit-arrow { color: var(--text-muted); margin: 0 5px; }
+
+.audit-pager {
+    display: flex; align-items: center; justify-content: center;
+    gap: 16px; margin-top: 16px;
+    font-size: 0.85rem; color: var(--text-muted);
+}
+.audit-pager .btn-outline { flex: none; padding: 8px 18px; }
+
+/* أي جدول عريض بيسكرول أفقي جوّه الكارت بدل ما يوسّع الصفحة */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+@media (max-width: 720px) {
+    .form-grid { grid-template-columns: 1fr 1fr; }
+    .audit-filters { grid-template-columns: 1fr 1fr; }
+}
+
+/* ═══════════ موبايل: نخلّي كل حاجة تـ fit وتسكرول الجداول جوّه كروتها ═══════════ */
+@media (max-width: 600px) {
+    html, body { overflow-x: hidden; }               /* نمنع سكرول أفقي للصفحة كلها */
+    .content { padding: 18px 12px; }
+    .card { padding: 18px 14px; }
+    .topbar { padding: 12px 14px; flex-wrap: wrap; gap: 10px; }
+    .topbar h1 { font-size: 1rem; }
+
+    .form-grid { grid-template-columns: 1fr; }        /* حقول الإضافة تحت بعض */
+    .audit-filters { grid-template-columns: 1fr 1fr; }
+    .audit-filters #audit-search-btn { grid-column: 1 / -1; }  /* زر البحث عبر العرض */
+
+    th, td { padding: 9px 7px; font-size: 0.8rem; }
+    /* الجداول تفضل مقروءة وتسكرول أفقي جوّه الكارت */
+    #users-table  { min-width: 480px; }
+    #audit-table-el { min-width: 560px; }
+    .tables-modal .modal-card, #tables-modal .modal-card { width: auto !important; max-width: calc(100vw - 32px); }
+}
+
+/* ── أزرار تبديل اللغة (مثبّتة اتجاهها LTR فمبتتحركش مع قلب الصفحة) ── */
+.topbar-actions { display: flex; align-items: center; gap: 10px; direction: ltr; }
+.admin-lang-btn {
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.12);
+    color: #fff; cursor: pointer; font-size: 0.95rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+}
+.admin-lang-btn:hover { background: rgba(255,255,255,0.22); }
+/* زر اللغة على بوابة الدخول: مثبّت في الركن العلوي بستايل فاتح */
+.gate-lang {
+    position: fixed; top: 16px; left: 16px; z-index: 100;
+    border-color: var(--border-color);
+    background: var(--bg-card);
+    color: var(--primary-green);
+}
+.gate-lang:hover { background: var(--bg-body); }
+
+/* ── شارة المصدر (trigger/app) + الـ IP في سجل الأوديت ── */
+.audit-source {
+    display: inline-block;
+    margin-inline-start: 6px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    vertical-align: middle;
+}
+.audit-source-trigger { color: #2980B9; background: rgba(41,128,185,0.12); }
+.audit-source-app     { color: #7c3aed; background: rgba(124,58,237,0.12); }
+.audit-ip { font-size: 0.68rem; color: var(--text-muted); margin-top: 2px; direction: ltr; }
+
+/* ═══════════════ الوضع الداكن ═══════════════ */
+:root[data-theme="dark"] {
+    --bg-body: #0f141e;
+    --bg-card: #1b2331;
+    --text-main: #e8eaf0;
+    --text-muted: #9aa6ba;
+    --border-color: #2c3648;
+}
+:root[data-theme="dark"] body { background: var(--bg-body); }
+:root[data-theme="dark"] .card h2 { color: #34d399; }
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select { background: #141b27; color: #e8eaf0; }
+:root[data-theme="dark"] select option { background: #1b2331; color: #e8eaf0; }
+:root[data-theme="dark"] .btn-outline { color: #cfe9e0; border-color: #2f6f5f; }
+:root[data-theme="dark"] tbody tr:hover td { background: rgba(255,255,255,0.03); }
+:root[data-theme="dark"] #login-gate { background: #0f141e; }
+:root[data-theme="dark"] .gate-card { background: var(--bg-card); border-color: var(--border-color); }
+
+/* ═══════════════ صقل الجداول: تلوين صفوف متبادل + رأس ثابت ═══════════════ */
+#users-table tbody tr:nth-child(even) td,
+#audit-table-el tbody tr:nth-child(even) td { background: rgba(0, 0, 0, 0.02); }
+:root[data-theme="dark"] #users-table tbody tr:nth-child(even) td,
+:root[data-theme="dark"] #audit-table-el tbody tr:nth-child(even) td { background: rgba(255, 255, 255, 0.02); }
+
+.audit-table-wrap { max-height: 65vh; overflow: auto; }
+#audit-table-el thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg-card);
+}

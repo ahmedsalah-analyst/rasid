@@ -1,0 +1,45 @@
+/* ═══════════════════════════════════════════════════════════════════
+   P-Zone Design Tokens — مصدر واحد للتفاصيل المشتركة عبر كل الصفحات:
+   خطوط، مقياس مسافات، زوايا، ظلّال، انتقالات، وألوان محايدة متوافقة مع WCAG AA.
+   ملاحظة: الألوان الأساسية لكل قسم (أخضر التطبيق / كحلي صفحة الدخول) بتفضل
+   زي ما هي — ده بيوحّد "التفاصيل" مش الهوية.
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+    /* الخطوط */
+    --pz-font-ar: 'Tajawal', system-ui, -apple-system, sans-serif;
+    --pz-font-en: 'Tajawal', system-ui, -apple-system, sans-serif;
+
+    /* مقياس المسافات (8px scale) */
+    --pz-space-1: 4px;
+    --pz-space-2: 8px;
+    --pz-space-3: 12px;
+    --pz-space-4: 16px;
+    --pz-space-5: 24px;
+    --pz-space-6: 32px;
+
+    /* الزوايا */
+    --pz-radius-sm: 8px;
+    --pz-radius-md: 10px;
+    --pz-radius-lg: 14px;
+    --pz-radius-pill: 20px;
+    --pz-radius-full: 50%;
+
+    /* الظلّال — سلّم موحّد ناعم */
+    --pz-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.06);
+    --pz-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+    --pz-shadow-lg: 0 10px 20px -6px rgba(0, 0, 0, 0.12), 0 4px 8px -4px rgba(0, 0, 0, 0.06);
+
+    /* الانتقالات */
+    --pz-transition: 0.2s ease;
+
+    /* محايدات فاتحة متوافقة مع WCAG AA (تباين ≥ 4.5:1 على الخلفيات الفاتحة) */
+    --pz-text-muted: #4b5563;   /* بدل #64748b الخافت */
+    --pz-border: #e2e8f0;
+}
+
+/* ═══════════ حلقة تركيز واضحة للتنقل بالكيبورد (Accessibility) ═══════════ */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid #14b8a6;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
