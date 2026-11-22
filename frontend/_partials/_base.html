@@ -1,0 +1,14 @@
+{# _base.html — الهيكل المشترك للصفحات: DOCTYPE + html + head (charset/viewport) + body.
+   الصفحة: {% extends "_partials/_base.html" %} وبعدين blocks: head (العنوان والملفات) و body (المحتوى)،
+   و html_attrs / body_attrs اختياري لخصائص زيادة (data-theme / class). #}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"{% block html_attrs %}{% endblock %}>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% block head %}{% endblock %}
+</head>
+<body{% block body_attrs %}{% endblock %}>
+{% block body %}{% endblock %}
+</body>
+</html>

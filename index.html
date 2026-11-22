@@ -1,9 +1,7 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rasid</title>
+{% extends "_partials/_base.html" %}
+{% block head %}
+    <title>{brand} | Cost Control</title>
+    {{ js("csrf", "brand", "theme") }}
     <link rel="icon" type="image/png" href="/img/logo.PNG" />
 
     <!-- ── PWA: تثبيت على الموبايل + شكل تطبيق ── -->
@@ -12,7 +10,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Rasid" />
+    <meta name="apple-mobile-web-app-title" content="P.Zone" />
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
 
     <!-- شاشات إطلاق iPhone (splash) — تجربة فتح نضيفة بدل الشاشة البيضا -->
@@ -26,18 +24,10 @@
     <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1179x2556.png" />
     <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1290x2796.png" />
 
-    <!-- Fonts & Icons (مستضافة محليًا — مستقلة عن الإنترنت) -->
-    <link rel="stylesheet" href="/vendor/fonts/tajawal.css" />
-    <link rel="stylesheet" href="/vendor/fontawesome/all.min.css" />
-
-    <!-- App CSS -->
-    <link rel="stylesheet" href="/shared/tokens.css" />
-    <link rel="stylesheet" href="/home/main.css" />
-    <link rel="stylesheet" href="/vendor/fonts/material-symbols.css" />
-
-    <link rel="stylesheet" href="/home/index.css" />
-</head>
-<body>
+    {# الخطوط والأيقونات (محلية — مستقلة عن الإنترنت) ثم CSS التطبيق #}
+    {{ css("/vendor/fonts/tajawal.css", "/vendor/fontawesome/all.min.css", "tokens", "/home/main.css", "/vendor/fonts/material-symbols.css", "/home/index.css", "pz-btn", "pz-modal", "pz-toast") }}
+{% endblock %}
+{% block body %}
 
     <!-- ── خلفية الفيديو ── -->
     <div class="video-background">
@@ -53,8 +43,8 @@
         <!-- الهيدر -->
         <header class="main-header">
             <div class="logo-wrapper">
-                <img src="img/logo.PNG" alt="Rasid Logo" class="logo-img" />
-                <h1>Rasid</h1>
+                <img src="img/logo.PNG" data-brand-alt alt="P.Zone" class="logo-img" />
+                <h1 data-brand>P.Zone</h1>
             </div>
         </header>
 
@@ -65,7 +55,7 @@
                 <!-- الأزرار الأصلية (مخفية) جوّه القائمة — عشان النقر البرمجي عليها ما يقفلش القائمة -->
                 <button id="help-btn" class="hidden" title="عرض/إخفاء التعليمات"><i class="fa-solid fa-circle-question"></i></button>
                 <button id="lang-btn" title="Switch language"><i class="fa-solid fa-globe"></i></button>
-                <button id="theme-btn" class="hidden" title="الوضع الفاتح/الداكن">🌙</button>
+                <button id="theme-btn" class="hidden" title="الوضع الفاتح/الداكن"><i class="fa-solid fa-moon"></i></button>
 
                 <button id="user-menu-btn" title="حسابي" aria-haspopup="true">
                     <i class="fa-solid fa-circle-user"></i>
@@ -149,7 +139,7 @@
 
             <!-- ══ قسم تسجيل الدخول ══ -->
             <section id="login-section">
-                <form class="auth-form" id="login-form" autocomplete="off">
+                <form class="auth-form" id="login-form" autocomplete="off" method="post" action="/api/login">
 
                     <div class="input-group">
                         <input
@@ -233,19 +223,17 @@
     </div>
 
     <!-- ── منطقة الإشعارات ── -->
-    <div class="notif-container" id="notif-container"></div>
 
     <!-- ── مودال تغيير كلمة المرور ── -->
-    <div id="pw-modal" class="hidden">
-        <div class="pw-card">
-            <h3 id="pw-title">تغيير كلمة المرور</h3>
+    <div id="pw-modal" class="pz-modal-hidden">
+        <div id="pw-modal-content">
             <input type="password" id="pw-current" placeholder="كلمة المرور الحالية" autocomplete="current-password" />
             <input type="password" id="pw-new" placeholder="كلمة المرور الجديدة" autocomplete="new-password" />
             <input type="password" id="pw-confirm" placeholder="تأكيد كلمة المرور الجديدة" autocomplete="new-password" />
             <p id="pw-msg"></p>
-            <div class="pw-actions">
-                <button id="pw-cancel" class="pw-btn-outline">إلغاء</button>
-                <button id="pw-save" class="pw-btn-primary">حفظ</button>
+            <div class="pz-modal-actions">
+                <button id="pw-cancel" class="pz-btn ghost">إلغاء</button>
+                <button id="pw-save" class="pz-btn">حفظ</button>
             </div>
         </div>
     </div>
@@ -263,11 +251,11 @@
 
     <!-- ── فوتر: اسم النظام + رقم الإصدار ── -->
     <footer id="app-version-bar">
-        Rasid · <span id="app-version">v1.0.0</span> · © 2026
+        <span data-app-name>P.Zone Cost Control</span> · <span id="app-version">v1.0.0</span> · © <span id="app-year">2026</span>
     </footer>
 
-    <script src="/shared/session.js"></script>
-    <script src="/home/index.js"></script>
+    {{ js("pz-format", "msglog", "pz-toast", "session", "pz-modal") }}
+    <script type="module" src="/home/js/main.js"></script>
 
     <!-- تسجيل الـ Service Worker (PWA) — بيتجاهل بهدوء لو المتصفح مبيدعمش -->
     <script>
@@ -278,5 +266,4 @@
       }
     </script>
 
-</body>
-</html>
+{% endblock %}

@@ -1,0 +1,21 @@
+# أسرار — ممنوع ترفع في git
+.secret_key
+.admin_panel_password
+.admin_panel_password_hash
+
+# كاش وقت التشغيل + مخرجات مؤقتة
+.reports_cache.json
+__pycache__/
+*.pyc
+.pytest_cache/
+logs/
+.cache/
+
+# إضافات الحماية — أسرار/باك أب/كاش
+start.bat
+*.bak_*
+*.bak
+.claude/
+_backup_*/
+.reports_cache.json
+*.secret_key

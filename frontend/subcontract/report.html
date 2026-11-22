@@ -1,0 +1,166 @@
+{% extends "_partials/_base.html" %}
+{% block head %}
+<title>تقرير مقاولات الباطن</title>
+{{ css("/vendor/fonts/tajawal.css", "tokens") }}
+{{ js("theme", "brand") }}  {# theme: يطبّق الثيم المحفوظ فورًا + بيتحكّم فيه زر الشِل #}
+{{ jsd("pz-header") }}
+{{ css("/vendor/fontawesome/all.min.css", "pz-select", "pz-table", "pz-btn", "pz-kpi", "pz-tabbar", "pz-footer", "pz-header", "pz-search", "pz-loading", "pz-page", "report.css") }}
+{{ jsd("pz-select", "pz-table", "pz-export", "pz-tabbar") }}
+{% endblock %}
+{% block body_attrs %} class="pz-page"{% endblock %}{% block body %}
+  <!-- شاشة تحميل تغطّي الصفحة لحد ما الداتا توصل (زي تقرير التكلفة) -->
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="loading-card">
+      <div class="loading-spinner"></div>
+      <p id="loadingMsg">جاري تحميل البيانات...</p>
+    </div>
+  </div>
+
+  <!-- الهيدر الأخضر -->
+  <header class="pz-header">
+    <div class="pz-header-brand">
+      <img src="/img/logo.PNG" data-brand-alt alt="P.Zone" class="pz-header-logo">
+      <div>
+        <h1>تقرير مقاولات الباطن</h1>
+        <div class="sub" id="proj-sub">رأس الحكمة — نوافير وحمامات سباحة</div>
+        <div class="sub" style="opacity:.8" data-pz-datadate="subcontract"></div>
+      </div>
+    </div>
+    <div class="head-filters">
+      <div class="slicer pz-filter"><label>بحث بالمشروع</label>
+        <select id="fProj"><option value="">كل المشاريع</option></select>
+      </div>
+      <div class="slicer pz-filter"><label>بحث بالمقاول</label>
+        <select id="fCon"><option value="">كل المقاولين</option></select>
+      </div>
+      <div class="slicer pz-filter"><label>بحث برقم المستخلص</label>
+        <select id="fExt"><option value="">الكل</option></select>
+      </div>
+      <button id="fReset" class="hf-refresh pz-btn round on-dark" title="إعادة ضبط الفلاتر">↻</button>
+    </div>
+    <div class="pz-header-actions">
+      <button class="pz-btn round on-dark" id="scExcel" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i></button>
+      <button class="pz-btn round on-dark" id="scPdf" title="طباعة / PDF"><i class="fa-solid fa-file-pdf"></i></button>
+      <button class="pz-btn round on-dark" id="themeToggleBtn" title="مظهر الموقع"><i class="fa-solid fa-palette"></i></button>
+    </div>
+  </header>
+
+  <!-- المحتوى (تابين، الصفحة نفسها بدون scroll) -->
+  <main class="main">
+
+    <!-- تاب: البيانات — KPIs + الماتريكس -->
+    <section class="tab-page active" id="tab-data">
+      <div class="kpis">
+        <div class="kpi pz-kpi"><div class="l">عدد المستخلصات</div><div class="v">—</div></div>
+        <div class="kpi pz-kpi c-teal"><div class="l">حجم الأعمال الحالي</div><div class="v">—</div></div>
+        <div class="kpi pz-kpi c-orange"><div class="l">إجمالي قيمة العقد</div><div class="v">—</div></div>
+        <div class="kpi pz-kpi c-red"><div class="l">نسبة الإنجاز</div><div class="v">—</div></div>
+      </div>
+      <div class="panel matrix-panel">
+        <h3>▦ المستخلص ← النشاط ← المقاول <span class="hint">(اضغط الصف يتفتح)</span></h3>
+        <div class="mx-scroll pz-table-scroll">
+          <table class="mx pz-table">
+            <thead><tr>
+              <th>المستخلص / النشاط / المقاول</th>
+              <th>حجم الأعمال</th><th>الإجمالي شامل الضريبة</th>
+            </tr></thead>
+            <tbody id="mx"></tbody>
+            <tfoot>
+              <tr class="mx-total">
+                <td>الإجمالي</td>
+                <td class="num" id="mx-tot-work">—</td>
+                <td class="num" id="mx-tot-vat">—</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- تاب: التحليل — Gauge + جدول السعر + شجرة التحليل -->
+    <section class="tab-page" id="tab-analysis">
+      <div class="analysis-grid">
+        <div class="tree-col">
+          <!-- كرتين فوق الشجرة (الكارت الموحّد pz-kpi) -->
+          <div class="kpis an-kpis">
+            <div class="kpi pz-kpi"><div class="l">عدد المستخلصات</div><div class="v" id="an-extracts">—</div></div>
+            <div class="kpi pz-kpi c-teal"><div class="l">الصافي بعد الضريبة 1%</div><div class="v" id="an-remain">—</div></div>
+          </div>
+          <div class="panel dtree">
+            <h3>شجرة التحليل — الإجمالي شامل الضريبة</h3>
+            <!-- شجرة تفكيك 3 مستويات: الإجمالي ← اسم العنصر ← نطاق الأعمال ← النشاط -->
+            <div class="dt" id="dt">
+              <div class="dt-body" id="dt-body">
+                <svg class="dt-links" id="dtlinks"></svg>
+                <!-- عمود الجذر -->
+                <div class="dt-col">
+                  <div class="dt-hd metric">الإجمالي شامل الضريبة</div>
+                  <div class="dt-nodes" id="n-root">
+                    <div class="dt-node root" id="dt-root"><span class="nl">الإجمالي</span><span class="nv">—</span>
+                      <span class="expand" id="root-exp">＋</span></div>
+                  </div>
+                </div>
+                <!-- مستوى 1: النشاط -->
+                <div class="dt-col" id="cwrap-element" style="display:none">
+                  <div class="dt-hd" id="h-el">النشاط <span class="cx">▾</span></div>
+                  <div class="dt-nodes" id="col-element"></div>
+                </div>
+                <!-- مستوى 2: اسم العنصر -->
+                <div class="dt-col" id="cwrap-scope" style="display:none">
+                  <div class="dt-hd" id="h-sc">اسم العنصر <span class="cx">▾</span></div>
+                  <div class="dt-nodes" id="col-scope"></div>
+                </div>
+                <!-- مستوى 3: نطاق الأعمال -->
+                <div class="dt-col" id="cwrap-activity" style="display:none">
+                  <div class="dt-hd" id="h-ac">نطاق الأعمال <span class="cx">▾</span></div>
+                  <div class="dt-nodes" id="col-activity"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-right">
+          <div class="panel gauge">
+            <h3 style="justify-content:center">حجم الأعمال مقابل قيمة العقد</h3>
+            <div class="gauge-box">
+              <svg width="220" height="132" viewBox="0 0 220 132">
+                <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0" stop-color="#38b48e"/><stop offset="1" stop-color="#0a5c4a"/></linearGradient></defs>
+                <path class="gauge-track" d="M18 120 A92 92 0 0 1 202 120" fill="none" stroke-width="20" stroke-linecap="round"/>
+                <path id="arc" d="M18 120 A92 92 0 0 1 202 120" fill="none" stroke="url(#g)" stroke-width="20"
+                      stroke-linecap="round" pathLength="100" stroke-dasharray="65 100"/>
+              </svg>
+              <div class="gauge-pct"><span class="gp-pct">65%</span><span class="gp-val">— م.ج</span></div>
+            </div>
+            <div class="gauge-ends"><span class="lo">0</span><span class="hi">21.8 م.ج</span></div>
+          </div>
+          <div class="panel">
+            <h3 style="display:flex;align-items:center;gap:8px">متوسط سعر الوحدة — حسب النشاط
+              <span style="margin-inline-start:auto;display:inline-flex;gap:6px">
+                <button class="pz-btn ghost sm" id="spExcel" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i></button>
+                <button class="pz-btn ghost sm" id="spPdf" title="طباعة / PDF"><i class="fa-solid fa-file-pdf"></i></button>
+              </span>
+            </h3>
+            <div class="mini-scroll pz-table-scroll">
+              <table class="pz-table pz-zebra" id="priceTable" data-sortable data-colfilter>
+                <thead><tr>
+                  <th data-filter="list">النشاط</th><th data-filter="num">م. السعر</th><th data-filter="list">الوحدة</th>
+                </tr></thead>
+                <tbody id="priceTbl"></tbody>
+                <tfoot></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- الفوتر: تبويبات زي التكاليف -->
+  <footer class="tabbar pz-tabbar pz-footer on-dark">
+    <button class="pz-tab active" data-tab="tab-data"><i class="fa-solid fa-chart-column"></i> البيانات والمؤشرات</button>
+    <button class="pz-tab" data-tab="tab-analysis"><i class="fa-solid fa-sitemap"></i> التحليل والأسعار</button>
+  </footer>
+
+<script src="report.js"></script>
+{% endblock %}

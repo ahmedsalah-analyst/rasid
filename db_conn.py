@@ -76,8 +76,8 @@ def update_db_config(server: str, database: str,
 _cfg = _load_config()
 # الأولوية لمتغيرات البيئة (أأمن من الملف plaintext)، وإلا db_config.json كـ fallback:
 #   PZ_DB_SERVER / PZ_DB_DATABASE / PZ_DB_PORT / PZ_DB_USERNAME / PZ_DB_PASSWORD
-DEFAULT_SERVER_NAME   = os.environ.get("PZ_DB_SERVER")   or _cfg.get("server",   "localhost")
-DEFAULT_DATABASE_NAME = os.environ.get("PZ_DB_DATABASE") or _cfg.get("database", "your_database")
+DEFAULT_SERVER_NAME   = os.environ.get("PZ_DB_SERVER")   or _cfg.get("server",   "26.1.4.164")
+DEFAULT_DATABASE_NAME = os.environ.get("PZ_DB_DATABASE") or _cfg.get("database", "project_costing")
 DEFAULT_USERNAME      = os.environ.get("PZ_DB_USERNAME") or _cfg.get("username", "")
 DEFAULT_PASSWORD      = os.environ.get("PZ_DB_PASSWORD") or _cfg.get("password", "")
 DEFAULT_PORT          = int(os.environ.get("PZ_DB_PORT") or _cfg.get("port") or 3306)
@@ -126,8 +126,10 @@ def normalize_columns(columns) -> set:
 
 # System / computed columns never written by the uploader
 _SYSTEM_COLS = {
-    "created_at", "updated_at", "created_by", "updated_by", "is_deleted", "مسلسل"
+    "created_at", "updated_at", "created_by", "updated_by", "مسلسل"
 }
+# ملاحظة: is_deleted مش نظامي هنا عن قصد — بيظهر في ربط الأعمدة ويترفع عشان اليوزر
+# يتحكّم في الحذف الناعم من الملف. لو الملف مفيهوش العمود، الـDB بيحط 0 افتراضي.
 
 
 # ══════════════════════════════════════════════════════════════
@@ -227,8 +229,14 @@ def test_connection(server: str, database: str,
 # Value utilities
 # ══════════════════════════════════════════════════════════════
 def _quote(engine, name: str) -> str:
-    """يرجّع اسم الـ identifier متنصّص بالـ backticks بتاعة MySQL."""
-    return engine.dialect.identifier_preparer.quote_identifier(name)
+    """يرجّع اسم الـ identifier متنصّص بالـ backticks بتاعة MySQL.
+
+    ملاحظة: بنهرّب الـ backticks بس (بمضاعفتها) — مش بنستخدم
+    identifier_preparer.quote_identifier لأنه بيضاعف الـ % كمان (%→%%) على أساس
+    إنها هتتحط في سياق %-format، وده بيكسر الأعمدة اللي اسمها فيه % لأننا بننفّذ
+    عبر text() + bound params (اللي عايز % واحدة مش مضاعفة). راجع bug العمود «...1%».
+    """
+    return "`" + str(name).replace("`", "``") + "`"
 
 
 def clean_value(val):
@@ -273,7 +281,17 @@ def _friendly_row_error(e):
     if "incorrect date" in low or "incorrect datetime" in low:
         return "تاريخ غلط"
     if "cannot be null" in low or "doesn't have a default value" in low:
-        return "عمود مطلوب سايبه فاضي"
+        import re
+        mc = re.search(r"(?:column|field)\s+'([^']+)'", m, re.IGNORECASE)
+        col = mc.group(1) if mc else ""
+        return f"عمود «{col}» مطلوب وسايبه فاضي" if col else "عمود مطلوب سايبه فاضي"
+    if "foreign key constraint fails" in low:
+        import re
+        fk = re.search(r"FOREIGN KEY \(`([^`]+)`\) REFERENCES `([^`]+)`", m)
+        if fk:
+            return (f"القيمة في «{fk.group(1)}» مش موجودة في جدول «{fk.group(2)}» — "
+                    f"ارفع/راجع «{fk.group(2)}» الأول")
+        return "قيمة بتشير لصف مش موجود في جدول مرتبط (Foreign Key)"
     if "duplicate entry" in low:
         import re
         mk = re.search(r"for key '([^']+)'", m)
@@ -416,6 +434,81 @@ def get_numeric_columns(table_name: str) -> set:
         return set()
 
 
+def get_bool_columns(table_name: str) -> set:
+    """أعمدة tinyint(1) — المنطقية (boolean) اللي بتقبل true/false أو 0/1."""
+    engine = get_engine()
+    if engine is None:
+        return set()
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(text(
+                "SELECT column_name, column_type FROM information_schema.columns "
+                "WHERE table_schema = DATABASE() AND table_name = :t"
+            ), {"t": table_name}).fetchall()
+        return {r[0].lower() for r in rows if (r[1] or "").lower().replace(" ", "") == "tinyint(1)"}
+    except Exception as e:
+        logger.error("get_bool_columns error (%s): %s", table_name, e)
+        return set()
+
+
+def get_foreign_keys(table_name: str):
+    """[(child_col, parent_table, parent_col)] لكل FK على الجدول."""
+    engine = get_engine()
+    if engine is None:
+        return []
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(text(
+                "SELECT column_name, referenced_table_name, referenced_column_name "
+                "FROM information_schema.key_column_usage "
+                "WHERE table_schema = DATABASE() AND table_name = :t "
+                "AND referenced_table_name IS NOT NULL"), {"t": table_name}).fetchall()
+        return [(r[0], r[1], r[2]) for r in rows]
+    except Exception as e:
+        logger.error("get_foreign_keys error (%s): %s", table_name, e)
+        return []
+
+
+def _preview_fk_issues(df, table_name):
+    """يفحص أعمدة الـFK: هل الأب فاضي؟ فيه قيم مش موجودة في الأب (أيتام)؟
+    يرجّع list رسائل تحذير (فاضي = مفيش مشاكل)."""
+    warns = []
+    engine = get_engine()
+    if engine is None:
+        return warns
+    df_cols = {str(c).lower(): c for c in df.columns}
+    try:
+        with engine.connect() as conn:
+            for ccol, ptab, pcol in get_foreign_keys(table_name):
+                dcol = df_cols.get(ccol.lower())
+                if dcol is None:
+                    continue
+                vals = df[dcol].dropna()
+                if vals.empty:
+                    continue
+                pcount = conn.execute(text(f"SELECT COUNT(*) FROM {_quote(engine, ptab)}")).scalar() or 0
+                if pcount == 0:
+                    warns.append(f"❌ جدول الأب «{ptab}» فاضي — ارفعه الأول (عمود {ccol})")
+                    continue
+                distinct = list(pd.Series(vals.unique()))
+                found = set()
+                for start in range(0, len(distinct), 1000):
+                    chunk = distinct[start:start + 1000]
+                    ph = ", ".join(f":v{j}" for j in range(len(chunk)))
+                    params = {f"v{j}": v for j, v in enumerate(chunk)}
+                    rows = conn.execute(text(
+                        f"SELECT {_quote(engine, pcol)} FROM {_quote(engine, ptab)} "
+                        f"WHERE {_quote(engine, pcol)} IN ({ph})"), params).fetchall()
+                    found.update(str(r[0]) for r in rows)
+                orphans = [v for v in distinct if str(v) not in found]
+                if orphans:
+                    sample = "، ".join(str(v) for v in orphans[:5])
+                    warns.append(f"❌ عمود «{ccol}»: {len(orphans)} قيمة مش موجودة في «{ptab}» (مثال: {sample})")
+    except Exception as e:
+        logger.warning("_preview_fk_issues error (%s): %s", table_name, e)
+    return warns
+
+
 def get_required_columns(table_name: str) -> set:
     """أعمدة NOT NULL اللي لازم تتملّى: بدون default، مش auto_increment، مش generated."""
     engine = get_engine()
@@ -439,14 +532,21 @@ def get_required_columns(table_name: str) -> set:
         return set()
 
 
-def _clean_numeric_columns(df, cols, numeric_cols):
-    """يشيل فواصل الآلاف والمسافات ويحوّل لرقم للأعمدة الرقمية (in-place)."""
+def _clean_numeric_columns(df, cols, numeric_cols, bool_cols=None):
+    """يشيل فواصل الآلاف والمسافات ويحوّل لرقم للأعمدة الرقمية (in-place).
+    أعمدة tinyint(1) بس: true/false تتحوّل 1/0 (عشان تقبل الشكلين)."""
+    bool_cols = bool_cols or set()
     for col in cols:
         if col.lower() not in numeric_cols:
             continue
         try:
             s = df[col].astype("string").str.replace(",", "", regex=False).str.strip()
             s = s.replace({"": pd.NA, "nan": pd.NA, "NaN": pd.NA, "None": pd.NA})
+            # tinyint(1) فقط: true/false → 1/0 (بدون yes/no) عشان يقبل true/false أو 0/1
+            if col.lower() in bool_cols:
+                low = s.str.lower()
+                s = s.mask(low == "true", "1")
+                s = s.mask(low == "false", "0")
             df[col] = pd.to_numeric(s, errors="coerce")
         except Exception as e:
             logger.warning("clean numeric col %s failed: %s", col, e)
@@ -498,12 +598,12 @@ def _split_site_location(df, table_name, log=None):
         log(f"🧭 اتقسم Site_Location لـ Latitude/Longitude في {filled} صف")
 
 
-def _clean_and_track(df, cols, numeric_cols, date_cols, log=None):
+def _clean_and_track(df, cols, numeric_cols, date_cols, log=None, bool_cols=None):
     """ينظّف الأرقام والتواريخ ويتتبّع الخلايا اللي بقت NULL.
     بيرجّع list سجلات: {row, col, old, kind} — kind = 'empty' (كانت فاضية) أو 'lost' (قيمة اتفقدت)."""
     affected = [c for c in cols if c.lower() in numeric_cols or c.lower() in date_cols]
     orig = {c: df[c].tolist() for c in affected}
-    _clean_numeric_columns(df, cols, numeric_cols)
+    _clean_numeric_columns(df, cols, numeric_cols, bool_cols)
     _clean_date_columns(df, cols, date_cols)
     records = []
     def is_null(v):
@@ -810,7 +910,8 @@ def upload_dataframe_to_table(df, table_name: str, created_by=None,
 
         # تنظيف الأرقام والتواريخ + تتبّع الخلايا اللي بقت NULL (فاضية أصلاً / قيمة اتفقدت)
         numeric_cols = get_numeric_columns(table_name)
-        coerced = _clean_and_track(df, valid_cols, numeric_cols, date_cols, log=_log)
+        coerced = _clean_and_track(df, valid_cols, numeric_cols, date_cols, log=_log,
+                                   bool_cols=get_bool_columns(table_name))
         lost = [r for r in coerced if r["kind"] == "lost"]
         empt = [r for r in coerced if r["kind"] == "empty"]
         if lost:
@@ -893,6 +994,9 @@ def upload_dataframe_to_table(df, table_name: str, created_by=None,
     except Exception as e_bulk:
         inserted = 0
         _log(f"⚠️ الرفع الجماعي فشل — بنعزل الصفوف الغلط صف-صف… ({str(e_bulk)[:120]})")
+        _MAX_FAILED_REPORT = 500    # سقف الصفوف المرجّعة عشان المتصفح مايعلّقش
+        _SYSTEMIC_ABORT = 300       # لو أول 300 صف كلهم فشلوا وصفر نجح = مشكلة عامة (جدول أب ناقص)
+        last_reason = ""
         try:
             with engine.begin() as conn:
                 _set_audit_user(conn, created_by, username, ip, batch_id)
@@ -903,12 +1007,19 @@ def upload_dataframe_to_table(df, table_name: str, created_by=None,
                         inserted += 1
                     except Exception as re:
                         failed += 1
-                        rec = {c: _json_safe_val(good_src[i].get(c)) for c in valid_cols}
-                        rec["سطر الإكسيل"] = positions[i]
-                        rec["سبب الفشل"] = _friendly_row_error(re)
-                        failed_rows.append(rec)
+                        last_reason = _friendly_row_error(re)
+                        if len(failed_rows) < _MAX_FAILED_REPORT:
+                            rec = {c: _json_safe_val(good_src[i].get(c)) for c in valid_cols}
+                            rec["سطر الإكسيل"] = positions[i]
+                            rec["سبب الفشل"] = last_reason
+                            failed_rows.append(rec)
                     if ngood:
                         _prog((i + 1) / ngood)
+                    # وقف بدري لو كله فاشل لنفس السبب (بدل ما نطحن 30 ألف صف)
+                    if inserted == 0 and failed >= _SYSTEMIC_ABORT:
+                        _log(f"❌ أول {failed} صف كلهم فشلوا لنفس السبب — وقفنا بدري. "
+                             f"السبب: {last_reason}")
+                        break
         except Exception as e2:
             _log(f"❌ خطأ حرج أثناء الإدراج صف-صف: {e2}")
             log_activity(created_by, username, table_name, "Insert", inserted, "fail", str(e2), ip=ip, batch_id=batch_id)
@@ -1126,7 +1237,7 @@ def update_dataframe_to_table(df, table_name: str, updated_by=None,
                 pass
 
     # تنظيف الأرقام: يشيل فواصل الآلاف (1,285.00) قبل التحديث
-    _clean_numeric_columns(df, updatable, get_numeric_columns(table_name))
+    _clean_numeric_columns(df, updatable, get_numeric_columns(table_name), get_bool_columns(table_name))
     # تنظيف التواريخ: الفاضي → NULL
     _clean_date_columns(df, updatable, date_cols)
 
@@ -1149,6 +1260,9 @@ def update_dataframe_to_table(df, table_name: str, updated_by=None,
                    f"FROM {_quote(engine, table_name)} WHERE {_quote(engine, pk)} = :v") if not _trg else None
 
     try:
+        _MAX_FAIL_LOG = 50          # سقف رسائل الفشل عشان مايغرقش اللوج
+        _SYSTEMIC_ABORT = 300       # كله فاشل وصفر اتحدّث = مشكلة عامة → نوقف بدري
+        last_reason = ""
         with engine.begin() as conn:
             _set_audit_user(conn, updated_by, username, ip, batch_id)
             for i, (_, row) in enumerate(df.iterrows()):
@@ -1172,8 +1286,13 @@ def update_dataframe_to_table(df, table_name: str, updated_by=None,
                         skipped += 1
                 except Exception as e:
                     failed += 1
-                    _log(f"❌ فشل تحديث الصف {i} (PK={pk_val}): {e}")
+                    last_reason = _friendly_row_error(e)
+                    if failed <= _MAX_FAIL_LOG:
+                        _log(f"❌ فشل تحديث الصف {i} (PK={pk_val}): {last_reason}")
                 _prog((i + 1) / total)
+                if updated == 0 and failed >= _SYSTEMIC_ABORT:
+                    _log(f"❌ أول {failed} صف كلهم فشلوا لنفس السبب — وقفنا بدري. السبب: {last_reason}")
+                    break
             if upd_records:
                 _write_row_audits(conn, table_name, "UPDATE", upd_records, batch_id, updated_by, username, ip)
     except Exception as e:
@@ -1236,7 +1355,8 @@ def preview_insert(df, table_name: str) -> dict:
             except Exception:
                 dup_in_db = 0
 
-    ok    = (dup_in_file == 0 and dup_in_db == 0 and null_pk == 0)
+    fk_warns = _preview_fk_issues(df, table_name)   # فحص الآباء (FK) قبل الرفع
+    ok    = (dup_in_file == 0 and dup_in_db == 0 and null_pk == 0 and not fk_warns)
     lines = [
         f"📊 Preview for [{table_name}]:",
         f"   Total rows        : {total}",
@@ -1244,15 +1364,17 @@ def preview_insert(df, table_name: str) -> dict:
         f"   Duplicates in file: {dup_in_file}",
         f"   Duplicates in DB  : {dup_in_db}",
     ]
+    if null_pk:
+        lines.append(f"❌ {null_pk} صف بمفتاح فارغ")
+    if dup_in_file:
+        lines.append(f"❌ {dup_in_file} مكرر في الملف")
+    if dup_in_db:
+        lines.append(f"❌ {dup_in_db} مكرر في قاعدة البيانات")
+    lines.extend(fk_warns)   # تحذيرات الآباء الفاضية / القيم اليتيمة
     if ok:
-        lines.append("✅ الملف جاهز للرفع")
-    else:
-        if null_pk:
-            lines.append(f"❌ {null_pk} صف بمفتاح فارغ")
-        if dup_in_file:
-            lines.append(f"❌ {dup_in_file} مكرر في الملف")
-        if dup_in_db:
-            lines.append(f"❌ {dup_in_db} مكرر في قاعدة البيانات")
+        lines.append("✅ الشكل سليم (مفاتيح/تكرار/روابط) — راجع نتيجة «فحص البيانات» فوق كمان")
+    elif fk_warns:
+        lines.append("⚠️ في مشاكل روابط — الرفع هيترفض. ارفع الجداول الأب الأول.")
 
     return {"ok": ok, "message": "\n".join(lines),
             "total": total, "dup_in_file": dup_in_file,

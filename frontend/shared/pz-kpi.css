@@ -1,0 +1,48 @@
+/* ===== pz-kpi : كارت مؤشر موحّد للموقع كله =====
+   الشكل بإضافة class="pz-kpi". اللون: c-green(افتراضي)/c-orange/c-pink/c-teal/c-red/c-blue/c-gray
+   لون القيمة: val-good / val-warn / val-bad . أيقونة: .pz-kpi-ico . سهم: .pz-kpi-trend.up/.down
+   بيوحّد الخطوط الداخلية مهما كان الماركب (.kpi-value/.v/.val/h3 و .kpi-label/.l/.sc-label و .u). */
+:root{
+  --pzk-green:var(--primary-green); --pzk-orange:var(--accent-orange); --pzk-pink:#d6499b; --pzk-teal:#1F9E89;
+  --pzk-red:#d9534f; --pzk-blue:#2f80c2; --pzk-gray:#64748b;
+  --pzk-good:#1a9d6d; --pzk-warn:#d99700; --pzk-bad:#d9534f;
+  --pzk-line:#e2e8f0; --pzk-ink:#1f2a37; --pzk-muted:#6b7280; --pzk-card:#ffffff;
+}
+/* الوضع الداكن — نفس نظام ثيم الموقع */
+@media (prefers-color-scheme:dark){:root:not([data-theme]){
+  --pzk-card:#16211d; --pzk-line:#26332d; --pzk-ink:#e7ede9; --pzk-muted:#93a19b;}}
+:root[data-theme="dark"]{
+  --pzk-card:#16211d; --pzk-line:#26332d; --pzk-ink:#e7ede9; --pzk-muted:#93a19b;}
+.pz-kpi{position:relative;background:var(--pzk-card);border:1px solid var(--pzk-line);border-radius:14px;
+  padding:14px 16px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 20px rgba(16,24,40,.05);
+  overflow:hidden;transition:transform .12s ease,box-shadow .18s ease;min-width:0}
+.pz-kpi:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(16,24,40,.1)}
+/* الشريط الجانبي الملوّن */
+.pz-kpi::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:var(--pzk-green)}
+.pz-kpi.c-orange::before{background:var(--pzk-orange)}
+.pz-kpi.c-pink::before{background:var(--pzk-pink)}
+.pz-kpi.c-teal::before{background:var(--pzk-teal)}
+.pz-kpi.c-red::before{background:var(--pzk-red)}
+.pz-kpi.c-blue::before{background:var(--pzk-blue)}
+.pz-kpi.c-gray::before{background:var(--pzk-gray)}
+/* توحيد الخطوط الداخلية (يغطّي كل الأنماط الموجودة) */
+.pz-kpi .kpi-label,.pz-kpi .l,.pz-kpi .sc-label,.pz-kpi .lbl,.pz-kpi .pz-kpi-label{
+  font-size:.72rem;color:var(--pzk-muted);font-weight:700;line-height:1.3;display:block}
+.pz-kpi .kpi-value,.pz-kpi .v,.pz-kpi .val,.pz-kpi>h3,.pz-kpi .pz-kpi-value{
+  font-size:1.7rem;font-weight:900;color:var(--pzk-ink);margin:3px 0 0;
+  font-variant-numeric:tabular-nums;letter-spacing:-.5px;line-height:1.1;display:block}
+.pz-kpi .u,.pz-kpi .pz-kpi-unit{font-size:.9rem;font-weight:700;color:var(--pzk-muted)}
+/* لون القيمة حسب الحالة */
+.pz-kpi.val-good .kpi-value,.pz-kpi.val-good .v,.pz-kpi.val-good>h3{color:var(--pzk-good)}
+.pz-kpi.val-warn .kpi-value,.pz-kpi.val-warn .v,.pz-kpi.val-warn>h3{color:var(--pzk-warn)}
+.pz-kpi.val-bad .kpi-value,.pz-kpi.val-bad .v,.pz-kpi.val-bad>h3{color:var(--pzk-bad)}
+/* أيقونة (اختياري) */
+.pz-kpi-ico{position:absolute;inset-inline-end:14px;top:14px;width:34px;height:34px;border-radius:10px;
+  display:grid;place-items:center;font-size:1.1rem;background:color-mix(in srgb,var(--pzk-green) 10%,transparent);color:var(--pzk-green)}
+.pz-kpi.c-orange .pz-kpi-ico{background:color-mix(in srgb,var(--pzk-orange) 12%,transparent);color:var(--pzk-orange)}
+.pz-kpi.c-teal .pz-kpi-ico{background:color-mix(in srgb,var(--pzk-teal) 12%,transparent);color:var(--pzk-teal)}
+.pz-kpi.c-red .pz-kpi-ico{background:color-mix(in srgb,var(--pzk-red) 12%,transparent);color:var(--pzk-red)}
+/* سهم اتجاه (اختياري) */
+.pz-kpi-trend{font-size:.72rem;font-weight:800;display:inline-flex;align-items:center;gap:2px}
+.pz-kpi-trend.up{color:var(--pzk-good)} .pz-kpi-trend.up::before{content:"▲"}
+.pz-kpi-trend.down{color:var(--pzk-bad)} .pz-kpi-trend.down::before{content:"▼"}

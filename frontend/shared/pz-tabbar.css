@@ -1,0 +1,33 @@
+/* ===== pz-tabbar : شريط تبويبات موحّد (زرار + حالة) =====
+   الاستخدام:
+     <nav class="pz-tabbar on-dark">                 (شيل on-dark للنسخة الفاتحة)
+       <button class="pz-tab active" data-tab="paneA">…</button>
+       <button class="pz-tab" data-tab="paneB">…</button>
+     </nav>
+     <section id="paneA" class="…active">…</section>   ← data-tab = id البان بالظبط
+   الـJS (pz-tabbar.js) بيبدّل تلقائيًا + بيبعت event 'pz-tab:change' للـside-effects.
+   مكان الشريط (fixed تحت…) و CSS البانات (.active) بيفضلوا في الصفحة. */
+
+.pz-tabbar{display:flex;align-items:center;justify-content:center;gap:6px}
+
+.pz-tab{
+  background:transparent;border:none;cursor:pointer;
+  font-family:'Tajawal',sans-serif;font-weight:800;font-size:13px;letter-spacing:.2px;
+  padding:9px 22px;border-radius:20px;white-space:nowrap;
+  display:flex;align-items:center;gap:8px;
+  transition:all .22s cubic-bezier(.4,0,.2,1);
+  color:var(--text-muted,#64748b);
+}
+.pz-tab:hover{color:var(--text-main,#1e293b);background:rgba(0,0,0,.05);transform:translateY(-2px)}
+.pz-tab.active{
+  color:#fff;background:linear-gradient(135deg,var(--primary-green),var(--primary-green2));
+  box-shadow:0 4px 12px rgba(7,66,55,.3);transform:translateY(-2px);
+}
+
+/* نسخة على هيدر/فوتر داكن → active برتقالي (هوية التقارير) */
+.pz-tabbar.on-dark .pz-tab{color:rgba(255,255,255,.68)}
+.pz-tabbar.on-dark .pz-tab:hover{color:#fff;background:rgba(255,255,255,.12)}
+.pz-tabbar.on-dark .pz-tab.active{
+  background:linear-gradient(135deg,var(--accent-orange,#EE7A00),#d35400);
+  color:#fff;box-shadow:0 4px 15px rgba(230,126,34,.4);
+}

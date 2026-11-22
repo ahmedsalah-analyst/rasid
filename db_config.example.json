@@ -1,7 +1,0 @@
-{
-  "server": "localhost",
-  "database": "your_database",
-  "port": 3306,
-  "username": "your_user",
-  "password": "your_password"
-}

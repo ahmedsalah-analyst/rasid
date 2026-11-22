@@ -1,0 +1,183 @@
+// core.js — أساس لوحة الأدمن (سكربت كلاسيكي مشترك الـglobal scope مع باقي ملفات js/):
+// $، الحالة العامة، الترجمة، أدوات مشتركة، وبوابة الدخول/الجلسة.
+// (حماية CSRF في /shared/csrf.js — بيتحمّل في panel.html)
+// ملاحظة: الملفات دي كلها classic scripts بتشارك نفس النطاق العام — الدوال والمتغيّرات
+// معرّفة هنا مرئية في باقي الملفات (والعكس)، فالتقسيم ما بيكسرش أي مرجع.
+
+const $ = id => document.getElementById(id);
+let pwModalUserId = null;
+let tablesModalUserId = null;
+let _pwModal = null, _tablesModal = null;   // handles من pzModal
+let availableTables = [];
+
+// ── الترجمة (عربي/إنجليزي) ──
+const ADMIN_I18N = {
+    ar: {
+        usersTitle: "إدارة المستخدمين", gateBtn: "دخول", pwToggle: "إظهار/إخفاء الباسورد",
+        logout: "خروج", addUser: "إضافة مستخدم جديد",
+        lblUsername: "اسم المستخدم", lblName: "الاسم", lblPassword: "كلمة المرور",
+        lblPermissions: "الصلاحيات", lblAllowedTables: "الجداول المسموحة",
+        allowedHint: "(فاضي = admin بس هيشوف كل الجداول تلقائي)",
+        allowedPh: "مثال: المشاريع, مركز التكلفة, التحليل النهائي", addBtn: "إضافة",
+        currentUsers: "المستخدمين الحاليين", noUsers: "مفيش مستخدمين لسه",
+        auditTitle: "سجل التعديلات (Audit Log)", fltTable: "الجدول", optAll: "الكل",
+        fltUser: "المستخدم", fltUserPh: "اسم المستخدم / direct", fltOperation: "العملية",
+        fltFrom: "من تاريخ", fltTo: "إلى تاريخ", searchBtn: "بحث",
+        thTime: "الوقت", thTable: "الجدول", thOperation: "العملية",
+        thChanges: "التغييرات", thUser: "المستخدم", noAudit: "مفيش سجلات مطابقة",
+        prev: "السابق", next: "التالي",
+        pwModalTitle: "تغيير الباسورد لـ", newPwPh: "الباسورد الجديد", cancel: "إلغاء", save: "حفظ",
+        tablesModalTitle: "الجداول المسموحة لـ", tablesPh: "مثال: المشاريع, مركز التكلفة",
+        trashTitle: "سلة المحذوفات (استرجاع)", trashTable: "الجدول", trashKey: "المفتاح",
+        trashDesc: "الوصف", trashEmpty: "مفيش صفوف محذوفة", restore: "استرجاع",
+        restored: "تم الاسترجاع", restoreConfirm: "تأكيد استرجاع الصف ده؟", deletedCount: (n) => `${n} محذوف`,
+        restoreSelected: "استرجاع المحدد", restoreSelConfirm: (n) => `استرجاع ${n} صف؟`,
+        restoredMsg: (r, n) => (r < n ? `استرجع ${r} من ${n}` : `تم استرجاع ${r}`),
+        // ديناميكي
+        allTablesAdmin: "الكل (admin)", dash: "—",
+        tipTables: "الجداول المسموحة", tipPassword: "تغيير الباسورد", tipDelete: "حذف",
+        availTables: "الجداول المتاحة: ", noAvailTables: "مفيش جداول متاحة دلوقتي (اتأكد إن الداتابيز متصلة)",
+        pageInfo: (p, t, n) => `صفحة ${p} من ${t} (${n} سجل)`, noRecords: "مفيش سجلات", auditRows: "صف",
+        usersLoadFail: "فشل تحميل قائمة المستخدمين", auditLoadFail: "فشل تحميل سجل التعديلات",
+        deletedOk: (u) => `تم حذف "${u}"`, deleteFail: "فشل الحذف", connErr: "خطأ في الاتصال",
+        pwMin: "الباسورد لازم يكون 8 حروف على الأقل", pwChanged: "تم تغيير الباسورد",
+        pwChangeFail: "فشل تغيير الباسورد", tablesUpdated: "تم تحديث الجداول المسموحة",
+        updateFail: "فشل التحديث", userAdded: "تم إضافة المستخدم بنجاح",
+        addFail: "فشلت الإضافة", fillAll: "لازم تملأ اسم المستخدم والاسم والباسورد", wrongPw: "باسورد غلط",
+        confirmDelTitle: "تأكيد الحذف", confirmDelMsg: (u) => `متأكد إنك عايز تحذف المستخدم «${u}»؟\nالإجراء ده لا يمكن التراجع عنه.`,
+    },
+    en: {
+        usersTitle: "User Management", gateBtn: "Login", pwToggle: "Show/hide password",
+        logout: "Logout", addUser: "Add New User",
+        lblUsername: "Username", lblName: "Name", lblPassword: "Password",
+        lblPermissions: "Permissions", lblAllowedTables: "Allowed Tables",
+        allowedHint: "(empty = admin sees all tables automatically)",
+        allowedPh: "e.g. Projects, Cost Center, Final Analysis", addBtn: "Add",
+        currentUsers: "Current Users", noUsers: "No users yet",
+        auditTitle: "Audit Log", fltTable: "Table", optAll: "All",
+        fltUser: "User", fltUserPh: "username / direct", fltOperation: "Operation",
+        fltFrom: "From date", fltTo: "To date", searchBtn: "Search",
+        thTime: "Time", thTable: "Table", thOperation: "Operation",
+        thChanges: "Changes", thUser: "User", noAudit: "No matching records",
+        prev: "Previous", next: "Next",
+        pwModalTitle: "Change password for", newPwPh: "New password", cancel: "Cancel", save: "Save",
+        tablesModalTitle: "Allowed tables for", tablesPh: "e.g. Projects, Cost Center",
+        trashTitle: "Trash (restore)", trashTable: "Table", trashKey: "Key",
+        trashDesc: "Description", trashEmpty: "No deleted rows", restore: "Restore",
+        restored: "Restored", restoreConfirm: "Restore this row?", deletedCount: (n) => `${n} deleted`,
+        restoreSelected: "Restore selected", restoreSelConfirm: (n) => `Restore ${n} rows?`,
+        restoredMsg: (r, n) => (r < n ? `Restored ${r} of ${n}` : `Restored ${r}`),
+        allTablesAdmin: "All (admin)", dash: "—",
+        tipTables: "Allowed tables", tipPassword: "Change password", tipDelete: "Delete",
+        availTables: "Available tables: ", noAvailTables: "No tables available right now (check the database connection)",
+        pageInfo: (p, t, n) => `Page ${p} of ${t} (${n} records)`, noRecords: "No records", auditRows: "rows",
+        usersLoadFail: "Failed to load users", auditLoadFail: "Failed to load audit log",
+        deletedOk: (u) => `Deleted "${u}"`, deleteFail: "Delete failed", connErr: "Connection error",
+        pwMin: "Password must be at least 8 characters", pwChanged: "Password changed",
+        pwChangeFail: "Failed to change password", tablesUpdated: "Allowed tables updated",
+        updateFail: "Update failed", userAdded: "User added successfully",
+        addFail: "Add failed", fillAll: "Username, name and password are all required", wrongPw: "Wrong password",
+        confirmDelTitle: "Confirm Delete", confirmDelMsg: (u) => `Delete user "${u}"?\nThis cannot be undone.`,
+    },
+};
+const T = k => pzI18n.t(ADMIN_I18N, k);
+const _adminI18n = pzI18n.init(ADMIN_I18N, { defaultLang: "ar", onChange: adminOnLangChange });
+document.querySelectorAll(".admin-lang-btn").forEach(btn => btn.addEventListener("click", () => {
+    pzI18n.setLang(pzI18n.getLang() === "ar" ? "en" : "ar");
+    _adminI18n.run();
+}));
+function adminOnLangChange() {
+    // نعيد رسم الأجزاء الديناميكية باللغة الجديدة (لو اللوحة ظاهرة)
+    if ($("panel").style.display === "block") { loadUsers(); loadAvailableTables(); loadAudit(auditPage || 1); }
+}
+
+function showNotif(msg, type = "ok") { pzToast(msg, type); }   // موحّد (pz-toast)
+
+// ── أدوات هروب مشتركة ──
+function _esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function _attr(s) { return String(s).replace(/"/g, "&quot;"); }
+
+function permClass(p) {
+    return p === "admin" ? "perm-admin" : p === "editor" ? "perm-editor" : "perm-viewer";
+}
+
+// فحص قوة الباسورد (نفس قواعد السيرفر) — يرجّع رسالة الخطأ أو "" لو تمام
+function pwWeakMsg(pw) {
+    pw = pw || "";
+    if (pw.length < 8) return "كلمة المرور لازم تكون 8 أحرف على الأقل";
+    if (!/[A-Z]/.test(pw)) return "لازم حرف إنجليزي كبير (A-Z)";
+    if (!/[a-z]/.test(pw)) return "لازم حرف إنجليزي صغير (a-z)";
+    if (!/[0-9]/.test(pw)) return "لازم رقم (0-9)";
+    if (!/[^A-Za-z0-9]/.test(pw)) return "لازم رمز (مثل !@#$%)";
+    return "";
+}
+
+// زرار أيقونة مبني بالكامل بـ DOM APIs — أي بيانات بتتحط كـ خصائص (dataset/textContent)
+// مش كـ HTML، فمفيش أي احتمال لـ XSS ومفيش اعتماد على escape يدوي.
+function makeIconButton(iconClass, extraClass, title, dataset) {
+    const btn = document.createElement("button");
+    btn.className = `btn-icon ${extraClass}`;
+    btn.title = title;
+    Object.entries(dataset).forEach(([k, v]) => { btn.dataset[k] = v; });
+    const icon = document.createElement("i");
+    icon.className = iconClass;
+    btn.appendChild(icon);
+    return btn;
+}
+
+// ── بوابة الدخول / الجلسة ──
+function showPanel() {
+    $("login-gate").style.display = "none";
+    $("panel").style.display = "block";
+    loadUsers();
+    loadAvailableTables();
+    loadDeletedTables();
+    loadAuditMeta();
+    loadAudit(1);
+}
+function showGate() {
+    $("panel").style.display = "none";
+    $("login-gate").style.display = "flex";
+}
+async function checkSession() {
+    try {
+        const res = await fetch(`${location.pathname}api/session`);
+        const data = await res.json();
+        if (data.authenticated) showPanel();
+        else showGate();
+    } catch (_) { showGate(); }
+}
+
+$("gate-pw-toggle").addEventListener("click", () => {
+    const input = $("gate-password");
+    const icon = $("gate-pw-toggle").querySelector("i");
+    const showing = input.type === "text";
+    input.type = showing ? "password" : "text";
+    icon.className = showing ? "fa-solid fa-eye" : "fa-solid fa-eye-slash";
+});
+
+$("gate-btn").addEventListener("click", async () => {
+    // trim() احتياطي — لصق الباسورد من مكان تاني ممكن يجيب معاه مسافة زيادة
+    const password = $("gate-password").value.trim();
+    $("gate-error").textContent = "";
+    try {
+        const res = await pzPostJSON(`${location.pathname}api/login`, { password });
+        const data = await res.json();
+        if (data.success) {
+            $("gate-password").value = "";
+            showPanel();
+        } else {
+            $("gate-error").textContent = data.message || T("wrongPw");
+        }
+    } catch (_) {
+        $("gate-error").textContent = T("connErr");
+    }
+});
+$("gate-password").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("gate-btn").click();
+});
+
+$("logout-btn").addEventListener("click", async () => {
+    try { await fetch(`${location.pathname}api/logout`, { method: "POST" }); } catch (_) {}
+    showGate();
+});

@@ -40,7 +40,7 @@
             if (d[k] != null) el.placeholder = d[k];
         });
         document.documentElement.lang = lang;
-        document.documentElement.dir = (lang === "ar") ? "rtl" : "ltr";
+        // الاتجاه ثابت RTL — مايتقلبش مع اللغة (مرحلة 1). النص يتبع لغته عبر dir=auto.
         return lang;
     }
 

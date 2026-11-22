@@ -1,0 +1,21 @@
+/* ===== pz-search : خانة بحث موحّدة =====
+   - <input class="pz-search"> مباشرة (الأيقونة في الـplaceholder مثلاً 🔎).
+   - أو صندوق بأيقونة: <div class="pz-search-box"><input class="pz-search"></div>
+   بحث pz-table المدمج بيستخدم .pz-search-box + .pz-search تلقائيًا. */
+
+.pz-search{
+  width:100%;border:1px solid var(--border-color,#e2e8f0);border-radius:9px;
+  padding:8px 12px;background:var(--bg-card,#fff);color:var(--text-main,#3A3A3A);
+  font-family:inherit;font-size:.85rem;font-weight:600;outline:none;
+  transition:border-color .2s,background-color .2s;
+}
+.pz-search:focus{border-color:var(--primary-green,#074237)}
+.pz-search::placeholder{color:var(--text-muted,#64748b);font-weight:500}
+
+/* صندوق بأيقونة بحث (للجداول والفلاتر) */
+.pz-search-box{position:relative;flex:1;min-width:180px;max-width:340px}
+.pz-search-box .pz-search{padding-inline-start:30px}
+.pz-search-box::before{
+  content:"🔍";position:absolute;inset-inline-start:10px;top:50%;transform:translateY(-50%);
+  opacity:.5;font-size:.78rem;pointer-events:none;
+}

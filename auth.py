@@ -7,13 +7,14 @@ from flask import Blueprint, request, jsonify, session
 
 import config
 import core
-from core import _db, _DB_READY, limiter, logger, TEST_USER, WORKSPACE_ITEMS, is_logged_in, login_required
+from core import _db, _DB_READY, limiter, logger, TEST_USER, WORKSPACE_ITEMS, is_logged_in, login_required, _can_see_reconcile
 
 bp_auth = Blueprint("auth", __name__)
 
 
 @bp_auth.route("/api/login", methods=["POST"])
-@limiter.limit("10 per minute")   # حماية ضد الهجمات العنيفة — 10 محاولات في الدقيقة
+@limiter.limit("10 per minute", key_func=core.login_rate_key)   # ضد التخمين — 10 محاولات/دقيقة لكل حساب
+@limiter.limit("60 per minute", key_func=lambda: "login:all")   # سقف عام ضد تجربة باسورد على حسابات كتير
 def login():
     data = request.get_json(silent=True) or {}
     username = (data.get("username") or "").strip()
@@ -35,6 +36,7 @@ def login():
         return jsonify({"success": False, "message": "تعذّر الاتصال بقاعدة البيانات (استخدم الحساب التجريبي مؤقتاً)"}), 503
 
     if status == "ok":
+        session.clear()   # امسح أي مفاتيح جلسة قديمة قبل بدء جلسة جديدة (تبديل مستخدم)
         session["username"]       = username
         session["user_id"]        = result.get("user_id")
         session["name"]           = result.get("name") or username
@@ -45,6 +47,18 @@ def login():
         session["idle_exempt"]    = bool(result.get("idle_exempt"))
         import time as _t
         session["last_seen"]      = int(_t.time())   # بداية عدّاد الخمول
+        # نطاق «عملياتي» للتراجع: أقصى id في audit_log وقت الدخول — أي عملية بعده = عملياتي
+        # في الجلسة دي. بنستخدم id (تصاعدي) بدل الوقت عشان نتجنّب فرق توقيت Python/MySQL.
+        # يتصفّر مع كل login جديد (وبالتالي مع Sign Out).
+        session["login_audit_id"] = 0
+        try:
+            from sqlalchemy import text as _text
+            _eng = config.get_engine()
+            if _eng is not None:
+                with _eng.connect() as _cx:
+                    session["login_audit_id"] = int(_cx.execute(_text("SELECT COALESCE(MAX(id),0) FROM audit_log")).scalar() or 0)
+        except Exception as _e:
+            logger.warning("login: could not read login_audit_id: %s", _e)
         # تدوير توكن الـ CSRF بعد الدخول (يمنع تثبيت التوكن قبل المصادقة)
         import secrets as _secrets
         session["csrf_token"]     = _secrets.token_urlsafe(32)
@@ -146,15 +160,20 @@ def change_password():
                 logger.warning("CHANGE_PW_FAIL user_id=%s ip=%s", uid, ip)
                 return jsonify({"success": False, "message": "كلمة المرور الحالية غير صحيحة"}), 401
             new_hash = bcrypt.hashpw(new_pw.encode(), bcrypt.gensalt()).decode()
-            try:  # تسجيل الفاعل في الأوديت (best-effort)
-                conn.execute(text("SET @app_user = :u, @app_user_id = :uid, @app_ip = :ip, @app_batch = NULL"),
-                             {"u": session.get("username"), "uid": uid, "ip": ip})
-            except Exception:
-                pass
+            core.set_audit_actor(conn, session.get("username"), uid, ip)  # تسجيل الفاعل في الأوديت (best-effort)
             conn.execute(text("UPDATE app_users SET Password_Hash = :pw WHERE user_id = :id"),
                          {"pw": new_hash, "id": uid})
-        logger.info("CHANGE_PW_OK user_id=%s ip=%s", uid, ip)
-        return jsonify({"success": True, "message": "تم تغيير كلمة المرور بنجاح"}), 200
+            # أمان: بعد تغيير الباسورد، ابطّل كل الجلسات التانية (لو حد سارق جلسة يتقفل)
+            # عبر رفع session_version + إلغاء جلسات الأجهزة الأخرى. الجلسة الحالية تفضل صالحة.
+            conn.execute(text("UPDATE app_users SET session_version = session_version + 1 WHERE user_id = :id"),
+                         {"id": uid})
+            new_ver = conn.execute(text("SELECT session_version FROM app_users WHERE user_id = :id"),
+                                   {"id": uid}).scalar() or 0
+            conn.execute(text("UPDATE user_sessions SET revoked = 1 WHERE user_id = :uid AND sid <> :sid"),
+                         {"uid": uid, "sid": session.get("sid") or ""})
+        session["sver"] = int(new_ver)   # نزامن الجلسة الحالية عشان ماتتقفلش
+        logger.info("CHANGE_PW_OK user_id=%s ip=%s (other sessions revoked)", uid, ip)
+        return jsonify({"success": True, "message": "تم تغيير كلمة المرور بنجاح — تم تسجيل الخروج من الأجهزة الأخرى"}), 200
     except Exception as e:
         logger.error("change_password error: %s", e)
         return jsonify({"success": False, "message": "حدث خطأ غير متوقع"}), 500
@@ -179,11 +198,17 @@ def db_status():
         return jsonify({"connected": False}), 200
 
 
+# بوابات الأيقونات: عنصر عليه "gate" ميظهرش إلا لو المستخدم عدّى شرطها
+_WORKSPACE_GATES = {"reconcile": _can_see_reconcile}
+
+
 @bp_auth.route("/api/workspace")
 @limiter.exempt
 @login_required
 def workspace():
-    return jsonify({"items": WORKSPACE_ITEMS}), 200
+    items = [it for it in WORKSPACE_ITEMS
+             if not it.get("gate") or (it["gate"] in _WORKSPACE_GATES and _WORKSPACE_GATES[it["gate"]]())]
+    return jsonify({"items": items}), 200
 
 
 @bp_auth.route("/api/logout", methods=["POST"])

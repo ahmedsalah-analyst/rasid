@@ -1,11 +1,11 @@
 /*
- * service-worker.js — PWA للـ Rasid Cost Control.
+ * service-worker.js — PWA للـ P-Zone Cost Control.
  *   - يكاش الشِل والأصول الثابتة (CSS/JS/خطوط/صور) → فتح أسرع + تثبيت على الموبايل.
  *   - الـ API (/api/) شبكة فقط — الداتا لايف من السيرفر (مفيش offline للأرقام).
  *   - التنقّلات: شبكة الأول، وإلا الشِل المكاش.
  * لتحديث الكاش: غيّر رقم النسخة في CACHE.
  */
-const CACHE = "rasid-v1";
+const CACHE = "pzone-v10";
 
 // الشِل الأساسي — بنحاول نكاشه عند التثبيت (أي فشل بيتجاهل، مش بيكسر التثبيت)
 const SHELL = [
@@ -32,7 +32,8 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-const STATIC_RE = /\.(css|js|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|eot|mp4|webm)$/i;
+const STATIC_RE   = /\.(css|js|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|eot|mp4|webm)$/i;
+const APP_CODE_RE = /\.(css|js)$/i;   // كود الموقع (CSS/JS، مش vendor) — network-first عشان أي تعديل يظهر فورًا
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
@@ -41,7 +42,21 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin) return;  // خارجي → متجاهَل
   if (url.pathname.startsWith("/api/")) return;     // API → شبكة فقط (لايف)
 
-  // أصول ثابتة: من الكاش الأول + تحديث بالخلفية (stale-while-revalidate)
+  // كود الموقع (CSS/JS، مش vendor): شبكة الأول → الجديد دايمًا، والكاش احتياطي offline بس
+  if (APP_CODE_RE.test(url.pathname) && !url.pathname.startsWith("/vendor/")) {
+    e.respondWith(
+      fetch(req).then((r) => {
+        if (r && r.ok) {
+          const copy = r.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return r;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // خطوط/صور/vendor (نادرًا تتغيّر): من الكاش الأول + تحديث بالخلفية (stale-while-revalidate)
   if (STATIC_RE.test(url.pathname)) {
     e.respondWith(
       caches.match(req).then((cached) => {
@@ -58,6 +73,6 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // تنقّلات/صفحات: شبكة الأول، وإلا الشِل المكاش
-  e.respondWith(fetch(req).catch(() => caches.match("/")));
+  // تنقّلات/صفحات: شبكة الأول بلا كاش HTTP (عشان روابط ?v= تفضل حديثة)، وإلا الشِل المكاش
+  e.respondWith(fetch(req, { cache: "no-store" }).catch(() => caches.match("/")));
 });

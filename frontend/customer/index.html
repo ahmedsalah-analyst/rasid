@@ -1,0 +1,381 @@
+{% extends "_partials/_base.html" %}
+{% block head %}
+<title>مستخلصات العملاء | {brand}</title>
+{{ css("tokens", "/vendor/fontawesome/all.min.css") }}
+{{ js("theme", "brand") }}
+{{ jsd("pz-header") }}
+{{ css("pz-help") }}
+{{ js("pz-help") }}
+<style>
+  /* الألوان الـ8 القانونية من tokens.css — هنا الخاص بالصفحة بس */
+  :root{
+    --surface2:#f6f9f7; --brand:#0d4a3e; --band2:#0a3529; --teal:#14887a;
+    --hl:#f8efc4; --hlOdd:#f3e7a6; --bar:#2f9be0; --track:#e7edf0;
+    --head:#14231e; --headTx:#eef3f1; --total:#11201a; --totalTx:#f2f7f4;
+    --good:#2e9e6b; --warn:#c88a1a; --zero:#b3bcb7; --bandTx:#eaf4ef; --bandSub:#a9cabc;
+    /* --shadow موحّد من tokens.css */
+    --r:12px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --surface2:#131d19; --brand:#0d4a3e; --band2:#071d17; --teal:#1aa593;
+      --hl:#39381f; --hlOdd:#454326; --bar:#3aa5e6; --track:#1f2c27;
+      --head:#0b1712; --headTx:#dfe8e4; --total:#0a130f; --totalTx:#e7efeb;
+      --good:#3ab77e; --warn:#e0a72a; --zero:#586661; --bandTx:#eaf4ef; --bandSub:#7ea99a;
+    }
+  }
+  :root[data-theme="light"]{
+    --surface2:#f6f9f7;--band2:#0a3529;--teal:#14887a;--hl:#f8efc4;--hlOdd:#f3e7a6;--bar:#2f9be0;--track:#e7edf0;
+    --head:#14231e;--headTx:#eef3f1;--total:#11201a;--totalTx:#f2f7f4;--zero:#b3bcb7;--bandSub:#a9cabc;
+  }
+  :root[data-theme="dark"]{
+    --surface2:#131d19;--band2:#071d17;--teal:#1aa593;--hl:#39381f;--hlOdd:#454326;--bar:#3aa5e6;--track:#1f2c27;
+    --head:#0b1712;--headTx:#dfe8e4;--total:#0a130f;--totalTx:#e7efeb;--zero:#586661;--bandSub:#7ea99a;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Tajawal','Segoe UI',Tahoma,sans-serif;background:var(--bg-body);color:var(--text-main);
+    -webkit-font-smoothing:antialiased;}
+  .num{font-variant-numeric:tabular-nums;}
+
+  /* ===== top bar — مطابق لهيدر لوحة المؤشرات ===== */
+  /* الهيدر من pz-header — تايبوجرافي العنوان خاص بالصفحة */
+  .titles h1{font-size:18px;font-weight:800;color:#fff;line-height:1.15;letter-spacing:-.5px;}
+  .titles p{font-size:11px;color:#fff;opacity:.8;margin-top:2px;font-weight:500;}
+
+  .filters{display:flex;align-items:flex-end;gap:12px;flex:1;justify-content:center;
+    padding:0 16px;flex-wrap:wrap;}
+  /* الغلاف + الليبل من pz-filter؛ العرض (180px) موحّد من pz-select.css (.pz-on-dark) */
+
+
+
+  /* تبويبات الفوتر من pz-tabbar (cv-tabs) */
+
+  /* ===== table ===== */
+  .panel{max-width:1500px;margin:12px auto 16px;padding:0 16px;}
+  .wrap{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--r);
+    box-shadow:var(--shadow);overflow:auto;max-height:calc(100vh - 200px);scroll-behavior:smooth;
+    overscroll-behavior:contain;}   /* الاسكرول موحّد من tokens */
+
+  /* الجدول كله من pz-table (رأس/صفوف/zebra) + المميزات: data-bar/data-cross/data-sticky-col.
+     كل النصوص/الأرقام في المنتصف */
+  #tbl th, #tbl td{text-align:center;}
+  #tbl td.pzt-barcell{text-align:center;}
+  .status button{opacity:.55;transition:opacity .15s,box-shadow .15s;}
+  .status button.active{opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,#fff 45%,transparent),var(--shadow);}
+
+  /* لوحة المساعدة: القشرة من pz-help */
+
+  button:focus-visible,select:focus-visible{outline:2px solid var(--accent-orange);outline-offset:2px;}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+
+  /* ===== موبايل: الهيدر يلفّ + الجدول العريض يعمل scroll أفقي (بدل ضغط الأرقام) ===== */
+  @media (max-width:640px){
+    .pz-header{padding:10px 12px;gap:8px;min-height:0;}
+    .pz-header-brand{flex:1 1 auto;}
+    .titles h1{font-size:16px;}
+    .filters{order:3;width:100%;flex:1 1 100%;justify-content:stretch;padding:0;gap:8px;}
+    .fbox{flex:1 1 46%;}
+    .fbox select,.fbox.sm select{min-width:0;width:100%;}
+    .pz-header-actions{flex:0 0 auto;}
+    .panel,.status{padding:0 10px;}
+    .tabs{padding:0 10px;flex-wrap:wrap;}
+    /* الجدول: يحتفظ بعرضه الطبيعي فيعمل scroll أفقي جوّه .wrap (overflow:auto)،
+       والأرقام تبان كاملة بدل ما تتقصّ لـ"7..." */
+    table{table-layout:auto;width:auto;min-width:680px;}
+    /* عمود الاسم محدود بعرض معقول (يتقصّ بـ...) عشان تشوف اسم + أرقام مع بعض */
+    th.name,td.name{width:130px;min-width:130px;max-width:130px;white-space:nowrap;}
+    .sub{white-space:nowrap;}
+    .wrap{max-height:calc(100vh - 250px);}
+  }
+
+  /* ===== الصفحات + فوتر التنقّل (بنفس ستايل تقرير التكاليف) ===== */
+  .cv-pane{display:none;}
+  .cv-pane.active{display:block;}
+  /* .cv-empty: الشكل من pz-empty (tokens) — هنا الـlayout بس */
+  .cv-empty{max-width:1500px;margin:40px auto;min-height:46vh;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:10px;}
+  .cv-empty .cv-soon{font-size:13px;background:var(--surface2);border:1px solid var(--border-color);
+    padding:3px 12px;border-radius:999px;}
+  body{padding-bottom:74px;}   /* مساحة للفوتر الثابت */
+  /* الهوية (لون/ظل/حدود/دارك) من pz-footer المشترك — هنا الـlayout بس */
+  .cv-footer{
+    position:fixed;left:0;right:0;bottom:0;z-index:100;direction:ltr;
+    display:flex;align-items:center;justify-content:center;padding:9px 20px 11px;
+  }
+  .cv-tabs{padding:5px;border-radius:25px;background:rgba(0,0,0,.15);
+    overflow-x:auto;max-width:900px;flex:1;}   /* الأزرار من pz-tabbar (on-dark) */
+  /* فلتر الإرسال جوّه الفوتر (شمال، والتبويبات تفضل في النص) */
+  .cv-sendfilter{position:absolute;left:20px;display:flex;gap:8px;}
+  .cv-sendfilter.hidden{display:none;}
+  .cv-sbtn{border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.10);color:#fff;
+    padding:8px 16px;border-radius:20px;font-size:12px;font-weight:800;cursor:pointer;
+    font-family:inherit;white-space:nowrap;opacity:.72;transition:all .18s;}
+  .cv-sbtn:hover{opacity:1;transform:translateY(-2px);}
+  .cv-sbtn.sent.active{background:var(--teal);border-color:transparent;opacity:1;box-shadow:0 3px 12px rgba(20,136,122,.5);}
+  .cv-sbtn.unsent.active{background:var(--accent-orange);border-color:transparent;opacity:1;box-shadow:0 3px 12px rgba(230,126,34,.5);}
+  @media (max-width:900px){ .cv-sendfilter{position:static;} .cv-footer{flex-wrap:wrap;gap:8px;} }
+</style>
+    {{ css("pz-select", "pz-table", "pz-btn", "pz-kpi", "pz-tabbar", "pz-footer", "pz-header", "pz-search") }}
+    {{ jsd("pz-table", "pz-select", "pz-export") }}
+{% endblock %}
+{% block body %}
+
+<header class="pz-header">
+  <div class="pz-header-brand">
+    <img class="pz-header-logo" src="/img/logo.PNG" data-brand-alt alt="P.ZONE" />
+    <div class="titles">
+      <h1 id="titleMain" dir="auto">مستخلصات العملاء</h1>
+      <p id="titleSub" dir="auto">تقرير تفصيلي لمتابعة مستخلصات العملاء</p>
+    </div>
+  </div>
+
+  <div class="filters" id="cvFilters">
+    <div class="fbox pz-filter"><label id="lblProject">بحث بالمشروع</label><select id="fProject"></select></div>
+    <div class="fbox pz-filter"><label id="lblContractor">بحث باسم المنطقة</label><select id="fContractor"></select></div>
+    <div class="fbox sm pz-filter"><label id="lblMonth">بحث بالشهر</label><select id="fMonth"></select></div>
+  </div>
+
+  <div class="pz-header-actions">
+    <button class="pz-btn round on-dark" id="cuExcel" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i></button>
+    <button class="pz-btn round on-dark" id="cuPdf" title="طباعة / PDF"><i class="fa-solid fa-file-pdf"></i></button>
+    <!-- IDs بيعرفها الـ shell: يخفيها جوّه التطبيق ويسوقها من قائمة الحساب -->
+    <button class="pz-btn round on-dark" id="langToggleBtn" title="AR / EN"><i class="fa-solid fa-globe"></i></button>
+    <button class="pz-btn round on-dark" id="helpToggleBtn" title="مساعدة"><i class="fa-solid fa-circle-question"></i></button>
+    <button class="pz-btn round on-dark" id="themeToggleBtn" title="مظهر الموقع"><i class="fa-solid fa-palette"></i></button>
+  </div>
+</header>
+
+<!-- صفحة المستخلصات (تحت الاعتماد / معتمد بيبدّلوا المجموعة في نفس الجدول) -->
+<div id="view-invoices" class="cv-pane active">
+  <div class="panel">
+    <div class="wrap">
+      <table class="pz-table pz-zebra" id="tbl" data-sortable data-cross data-sticky-col>
+        <thead><tr id="headRow"></tr></thead>
+        <tbody></tbody>
+        <tfoot><tr id="foot"></tr></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- صفحات جاية (فاضية دلوقتي) -->
+<div id="view-overview" class="cv-pane">
+  <div class="cv-empty pz-empty"><i class="fa-solid fa-chart-pie cv-emoji"></i><b id="cvEmptyOverview">نظرة عامة</b><span class="cv-soon" id="cvSoon1">قريباً</span></div>
+</div>
+<div id="view-timeline" class="cv-pane">
+  <div class="cv-empty pz-empty"><i class="fa-solid fa-timeline cv-emoji"></i><b id="cvEmptyTimeline">الموقف الزمني</b><span class="cv-soon" id="cvSoon2">قريباً</span></div>
+</div>
+
+<!-- فوتر التنقّل + فلتر الإرسال -->
+<footer class="cv-footer pz-footer">
+  <nav class="cv-tabs pz-tabbar on-dark">
+    <button class="pz-tab" data-view="overview"><i class="fa-solid fa-chart-pie"></i> <span id="cvtOverview">نظرة عامة</span></button>
+    <button class="pz-tab" data-view="approved"><i class="fa-solid fa-circle-check"></i> <span id="cvtApproved">معتمد</span></button>
+    <button class="pz-tab active" data-view="pending"><i class="fa-solid fa-clock"></i> <span id="cvtPending">تحت الاعتماد</span></button>
+    <button class="pz-tab" data-view="timeline"><i class="fa-solid fa-timeline"></i> <span id="cvtTimeline">الموقف الزمني</span></button>
+  </nav>
+</footer>
+
+<!-- لوحة المساعدة: قشرة موحّدة من pz-help (المحتوى من I18N.helpList) -->
+
+<script>
+const SUB=[
+  {k:'prev',   t:'سابق',                              e:'Previous'},
+  {k:'curr',   t:'حالي',                              e:'Current', hl:1, bar:1},
+  {k:'total',  t:'إجمالي',                            e:'Total'},
+  {k:'ded',    t:'إجمالى الاستقطاعات',                e:'Total Deductions'},
+  {k:'prevnet',t:'سابق بعد الاستقطاعات',              e:'Previous (net)'},
+  {k:'net',    t:'صافى المستخلص بعد الاستقطاعات',      e:'Net after Deductions', hl:1, bar:1},
+  {k:'totnet', t:'إجمالى المستخلص بعد الاستقطاعات',    e:'Total after Deductions'},
+];
+const GROUPS=[{p:'p_',t:'تحت الاعتماد',e:'Under Review',c:'pend'},{p:'a_',t:'معتمد',e:'Approved',c:'appr'}];
+
+const I18N={
+  ar:{title:'مستخلصات العملاء', sub:'تقرير تفصيلي لمتابعة مستخلصات العملاء',
+    project:'بحث بالمشروع', contractor:'بحث باسم المنطقة', month:'بحث بالشهر', all:'الكل', allMonths:'كل الشهور', undef:'غير محدد', name:'اسم المشروع', total:'الإجمالي',
+    sent:'تم الإرسال', unsent:'لم يتم الإرسال', help:'المساعدة',
+    months:['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],
+    helpList:[
+      '<b>تحت الاعتماد</b>: المستخلصات المُقدَّمة للعميل واللسه ما اتعمدتش.',
+      '<b>معتمد</b>: المستخلصات اللي العميل اعتمدها فعلاً.',
+      'الأعمدة الصفراء (<b>حالي</b> و<b>صافى بعد الاستقطاعات</b>) هي أهم قيم الشهر، وفيها بار أزرق للمقارنة السريعة.',
+      '<b>سابق</b> = المتراكم قبل الشهر الحالي. <b>إجمالي</b> = سابق + حالي.',
+      'صف <b>الإجمالي</b> تحت بيجمع كل المشاريع.',
+      'استخدم فلتر <b>المنطقة</b> و<b>الشهر</b> فوق، والتبويبات لعرض <b>تحت الاعتماد</b> أو <b>معتمد</b>.',
+    ]},
+  en:{title:'Customer Statements', sub:'Detailed report for tracking customer statements',
+    project:'Search by project', contractor:'Search by region', month:'Search by month', all:'All', allMonths:'All months', undef:'Unspecified', name:'Project Name', total:'Total',
+    sent:'Sent', unsent:'Not Sent', help:'Help',
+    months:['January','February','March','April','May','June','July','August','September','October','November','December'],
+    helpList:[
+      '<b>Under Review</b>: statements submitted to the client, not yet approved.',
+      '<b>Approved</b>: statements the client has actually approved.',
+      'Yellow columns (<b>Current</b> and <b>Net after Deductions</b>) are the key monthly values, with a blue bar for quick comparison.',
+      '<b>Previous</b> = accumulated before this month. <b>Total</b> = Previous + Current.',
+      'The <b>Total</b> row at the bottom sums all projects.',
+      'Use the <b>region</b> and <b>month</b> filters, and the tabs to view <b>Under Review</b> or <b>Approved</b>.',
+    ]},
+};
+
+let ALL=[];                                  // كل المستخلصات (من client_invoice)
+let sentState='all';                         // فلتر الإرسال: all | sent | unsent
+
+const money=v=>(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+// هروب HTML لأي نص جاي من الداتا (اسم مشروع/منطقة) قبل ما يتحط في innerHTML
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sum=(rows,key)=>rows.reduce((a,d)=>a+(d[key]||0),0);
+// اسم الصف: اسم المشروع (أو الكود) + رقم المستخلص
+const rowName=d=>(d.name||('مشروع '+(d.code??'')))+(d.abstractNo!=null?(' — مستخلص '+d.abstractNo):'');
+const ym=d=>d.submitted?d.submitted.slice(0,7):'';   // YYYY-MM من Submitted_Date
+// تم الإرسال = أي عمود من الـ14 (تحت الاعتماد + معتمد) فيه قيمة ≠ 0
+const AMT=['p_prev','p_curr','p_total','p_ded','p_prevnet','p_net','p_totnet',
+           'a_prev','a_curr','a_total','a_ded','a_prevnet','a_net','a_totnet'];
+const isSent=d=>AMT.some(k=>Number(d[k]||0)!==0);
+// تطبيق الفلاتر: المنطقة + الشهر/السنة + حالة الإرسال
+function filterRows(){
+  const area=(document.getElementById('fContractor').value||'').trim();
+  const mv=(document.getElementById('fMonth').value||'').trim();
+  const pv=(document.getElementById('fProject').value||'').trim();
+  const L=I18N[lang];
+  return ALL.filter(d=>{
+    if(pv && pv!==L.all){ const nm=(d.name||('مشروع '+(d.code??''))); if(nm!==pv) return false; }
+    if(area && area!==L.all){ const a=(d.area||L.undef); if(a!==area) return false; }
+    if(mv && mv!=='__all__' && ym(d)!==mv) return false;
+    if(sentState==='sent'   && !isSent(d)) return false;
+    if(sentState==='unsent' &&  isSent(d)) return false;
+    return true;
+  });
+}
+
+let lang=(localStorage.getItem('pz_lang')==='en')?'en':'ar';
+let activeGroup='p_';                       // التبويب الحالي: تحت الاعتماد / معتمد
+const curGroup=()=>GROUPS.find(g=>g.p===activeGroup);
+
+function buildHead(){
+  const st=s=>lang==='en'?s.e:s.t, L=I18N[lang];
+  // رأس صف واحد قياسي (المجموعة تحت الاعتماد/معتمد بتبان من التبويب تحت).
+  // الأعمدة اللي بار (s.bar) بتاخد data-bar → شريط المقارنة من pz-table.
+  document.getElementById('headRow').innerHTML='<th>'+L.name+'</th>'+
+    SUB.map(s=>`<th${s.bar?' data-bar':''}>${st(s)}</th>`).join('');
+}
+const rowKey=d=>(d.code??'')+'|'+(d.abstractNo??'');   // مفتاح ثابت للصف (مشروع+مستخلص)
+function renderBody(rows){
+  const g=curGroup(),L=I18N[lang], tb=document.querySelector('#tbl tbody');
+  tb.innerHTML=rows.map(d=>`<tr data-key="${esc(rowKey(d))}"><td dir="auto">`+esc(rowName(d))+'</td>'+
+    SUB.map(s=>`<td class="num">${money(d[g.p+s.k]||0)}</td>`).join('')+'</tr>').join('');
+  document.getElementById('foot').innerHTML='<td>'+L.total+'</td>'+
+    SUB.map(s=>`<td class="num">${money(sum(rows,g.p+s.k))}</td>`).join('');
+  // التحديد بيتفكّر: نرسم الـpin تاني على كل الصفوف المحدّدة بعد إعادة البناء
+  let first=null;
+  selectedKeys.forEach(k=>{
+    const el=tb.querySelector('tr[data-key="'+(window.CSS&&CSS.escape?CSS.escape(k):k)+'"]');
+    if(el){ el.classList.add('pzt-pin'); if(!first) first=el; }
+  });
+  if(first) first.scrollIntoView({block:'nearest'});
+}
+function render(){ buildHead(); renderBody(filterRows()); }
+
+// ===== tabs / footer views =====
+const selectedKeys=new Set();   // الصفوف المحدّدة (بالمفتاح) — تتفكّر عبر التبديل بين تحت الاعتماد/معتمد
+// تبديل المجموعة بأنميشن سلايد اتجاهي (حسب لغة/اتجاه المستخدم)
+function setGroup(p, animate){
+  if(p===activeGroup){ activeGroup=p; render(); return; }
+  const w=document.querySelector('.wrap');
+  if(!animate || !w){ activeGroup=p; render(); return; }
+  const rtl=(document.documentElement.dir!=='ltr');
+  // معتمد على الجهة الواحدة وتحت الاعتماد على التانية — الاتجاه بيتقلب مع RTL/LTR
+  let out=(p==='a_'?-1:1)*36; if(rtl) out=-out;
+  w.style.transition='transform .16s ease, opacity .16s'; w.style.opacity='0'; w.style.transform='translateX('+out+'px)';
+  setTimeout(()=>{
+    activeGroup=p; render();
+    w.style.transition='none'; w.style.transform='translateX('+(-out)+'px)';
+    requestAnimationFrame(()=>{ w.style.transition='transform .22s ease, opacity .22s'; w.style.opacity='1'; w.style.transform='translateX(0)'; });
+  },160);
+}
+function cvSetView(view){
+  document.querySelectorAll('.pz-tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+  const invoices=(view==='pending'||view==='approved');
+  document.getElementById('view-invoices').classList.toggle('active',invoices);
+  document.getElementById('view-overview').classList.toggle('active',view==='overview');
+  document.getElementById('view-timeline').classList.toggle('active',view==='timeline');
+  const f=document.getElementById('cvFilters'); if(f) f.style.display=invoices?'':'none';
+  const sf=document.getElementById('cvSendFilter'); if(sf) sf.classList.toggle('hidden',!invoices);
+  if(view==='pending') setGroup('p_', true);
+  else if(view==='approved') setGroup('a_', true);
+}
+document.querySelectorAll('.pz-tab').forEach(b=>b.onclick=()=>cvSetView(b.dataset.view));
+
+// cross-highlight + بار المقارنة + العمود الثابت = من pz-table (data-cross/data-bar/data-sticky-col)
+const tblEl=document.getElementById('tbl');
+// التحديد بالمفتاح: بعد ما pz-table يعمل toggle للـpin، نقرا الحالة النهائية ونحفظ المفتاح
+tblEl.addEventListener('click',e=>{
+  const tr=e.target.closest('tbody tr'); if(!tr)return;
+  setTimeout(()=>{ const k=tr.dataset.key; if(tr.classList.contains('pzt-pin')) selectedKeys.add(k); else selectedKeys.delete(k); },0);
+});
+
+function applyLang(){
+  const L=I18N[lang];
+  document.documentElement.lang=lang;
+  document.getElementById('titleMain').textContent=L.title;
+  document.getElementById('titleSub').textContent=L.sub;
+  document.getElementById('lblProject').textContent=L.project;
+  document.getElementById('lblContractor').textContent=L.contractor;
+  document.getElementById('lblMonth').textContent=L.month;
+  document.getElementById('cvtPending').textContent=lang==='en'?GROUPS[0].e:GROUPS[0].t;
+  document.getElementById('cvtApproved').textContent=lang==='en'?GROUPS[1].e:GROUPS[1].t;
+  document.getElementById('cvtOverview').textContent=lang==='en'?'Overview':'نظرة عامة';
+  document.getElementById('cvtTimeline').textContent=lang==='en'?'Timeline':'الموقف الزمني';
+  document.getElementById('cvEmptyOverview').textContent=lang==='en'?'Overview':'نظرة عامة';
+  document.getElementById('cvEmptyTimeline').textContent=lang==='en'?'Timeline':'الموقف الزمني';
+  document.getElementById('cvSoon1').textContent=lang==='en'?'Coming soon':'قريباً';
+  document.getElementById('cvSoon2').textContent=lang==='en'?'Coming soon':'قريباً';
+  populateFilters();
+  render();
+}
+
+// تعبئة فلاتر المنطقة (Project_Area) والشهر/السنة من الداتا الفعلية
+function populateFilters(){
+  const L=I18N[lang];
+  const fp=document.getElementById('fProject'), curP=fp.value;
+  const projs=[...new Set(ALL.map(d=>d.name||('مشروع '+(d.code??''))))].sort();
+  fp.innerHTML=`<option value="${L.all}">${L.all}</option>`+projs.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  fp.value=curP||L.all;
+  const fc=document.getElementById('fContractor'), curA=fc.value;
+  const areas=[...new Set(ALL.map(d=>d.area||L.undef))].sort();
+  fc.innerHTML=`<option value="${L.all}">${L.all}</option>`+areas.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('');
+  fc.value=curA||L.all;
+  const fm=document.getElementById('fMonth'), curM=fm.value;
+  // ترتيب زمني تصاعدي من الأقدم للأحدث (YYYY-MM)
+  const yms=[...new Set(ALL.map(ym).filter(Boolean))].sort();
+  fm.innerHTML=`<option value="__all__">${L.allMonths}</option>`+
+    yms.map(v=>{const[y,m]=v.split('-');return `<option value="${v}">${L.months[+m-1]} ${y}</option>`;}).join('');
+  fm.value=curM||'__all__';
+}
+
+// ===== theme =====
+// theme (موحّد من pzTheme)
+pzTheme.wire('themeToggleBtn');
+
+// ===== lang toggle =====
+document.getElementById('langToggleBtn').onclick=()=>{
+  lang=(lang==='ar')?'en':'ar'; localStorage.setItem('pz_lang',lang); applyLang();
+};
+
+// ===== help (موحّد من pz-help) =====
+pzHelp.wire('helpToggleBtn', ()=>({ title:I18N[pzHelp.lang()].help, items:I18N[pzHelp.lang()].helpList }));
+
+// تغيير فلتر المنطقة/الشهر يعيد الفلترة
+document.addEventListener('change',e=>{if(e.target.id==='fMonth'||e.target.id==='fContractor'||e.target.id==='fProject')render();});
+
+// تصدير موحّد (Excel / PDF) لجدول العملاء الظاهر
+const _cuX=document.getElementById('cuExcel'); if(_cuX) _cuX.addEventListener('click',()=>{ if(window.PZExport) PZExport.xlsx(tblEl,{sheet:'العملاء',filename:'العملاء'}); });
+const _cuP=document.getElementById('cuPdf'); if(_cuP) _cuP.addEventListener('click',()=>{ if(window.PZExport) PZExport.print(tblEl,{title:'تقرير العملاء'}); });
+
+(async()=>{
+  try{ const d=await (await fetch('/api/customer-invoices')).json(); if(d.success) ALL=d.rows||[]; }catch(_){}
+  applyLang();
+  cvSetView('pending');   // البداية على تبويب «تحت الاعتماد»
+})();
+</script>
+{% endblock %}

@@ -23,8 +23,10 @@ logger = logging.getLogger("serve")
 
 
 def main():
-    host = os.environ.get("HOST", "0.0.0.0")
-    port = int(os.environ.get("PORT", "5010"))
+    # 127.0.0.1 بس: الفَنل (Tailscale) بيتصل محليًا فيفضل HTTPS شغّال، والوصول
+    # عبر LAN بـ http://<ip>:5000 (بلا TLS) بيتقفل تمامًا — أمان الكوكي.
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "5000"))
     threads = int(os.environ.get("THREADS", "8"))
 
     logging.basicConfig(
@@ -36,7 +38,7 @@ def main():
     start_background_jobs()   # تنظيف الرفعات القديمة + تحديث كاش التقارير
 
     # ident: بيغيّر اسم السيرفر اللي بيظهر في هيدر Server (بدل waitress الافتراضي)
-    serve(app, host=host, port=port, threads=threads, ident="Rasid-CostControl")
+    serve(app, host=host, port=port, threads=threads, ident="PZone-CostControl")
 
 
 if __name__ == "__main__":

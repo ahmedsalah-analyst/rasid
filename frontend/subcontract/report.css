@@ -1,0 +1,124 @@
+:root{
+  /* الألوان الـ8 القانونية من tokens.css — هنا خاص بالتقرير بس */
+  --teal:#1F9E89; --mint:#eaf5f1; --mint2:#d7ebe4;
+  --blue:#2f80c2; --amber:#EE7A00; --good:#1F9E89;
+  /* --shadow موحّد من tokens.css */
+  --green-ink:var(--primary-green);   /* أخضر كـ«نص/أيقونة» على سطح — يفتح في الداكن عشان يفضل مقروء */
+}
+/* الوضع الداكن: أخضر نص أفتح (الظل من tokens) */
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--green-ink:#34d399}}
+:root[data-theme="dark"]{--green-ink:#34d399}
+:root[data-theme="dark"]{--green-ink:#34d399}
+*{box-sizing:border-box}
+/* قشرة الصفحة (body عمود + .main flex) موحّدة من pz-page.css. شاشة التحميل من pz-loading.css */
+/* المحتوى: padding + position خاصين بالتقرير (flex:1/overflow من pz-page) */
+.main{padding:16px 20px;position:relative}
+.tab-page{position:absolute;inset:16px 20px;display:none;flex-direction:column;gap:14px}
+.tab-page.active{display:flex}
+/* الهيدر من pz-header — هنا override الـlayout بس */
+.pz-header{flex:none}
+/* .head-filters + .slicer موحّدين من pz-header.css */
+/* زر إعادة ضبط الفلاتر — نفس التكاليف (pz-btn round on-dark + دوران) */
+.hf-refresh{flex-shrink:0;transition:transform .4s}
+.hf-refresh:hover{transform:rotate(180deg)}
+/* ===== KPIs ===== */
+/* شكل الكروت موحّد من pz-kpi — سبنا الشبكة بس */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;flex:none}
+/* ===== layout ===== */
+/* تاب البيانات: KPIs (ثابت) + كارت الماتريكس (بياخد الباقي، يسكرول جوّه) */
+.matrix-panel{flex:1;min-height:0;display:flex;flex-direction:column}
+.matrix-panel h3{flex:none}
+.matrix-panel .hint{color:var(--text-muted);font-weight:600;font-size:.72rem}
+.mx-scroll{flex:1;min-height:0}
+/* تاب التحليل: الشجرة (تاخد العرض) + عمود يمين (Gauge + السعر) */
+/* العمود اليمين (العداد + جدول الأسعار) ياخد مساحة أكبر، والشجرة تتصغّر شوية */
+.analysis-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:14px;align-items:stretch}
+/* عمود الشجرة = كرتين فوق + الشجرة تاخد الباقي (لحد فوق الفوتر، مش بتطفح) */
+.tree-col{display:flex;flex-direction:column;gap:14px;min-height:0}
+.an-kpis{grid-template-columns:1fr 1fr;flex:none}   /* كرتين بس (بدل 4 في تاب البيانات) */
+/* كارت الشجرة ياخد المساحة المتاحة؛ الشجرة تتصغّر (zoom) بحيث 5 صفوف يملوه والزيادة تسكرول */
+.dtree{flex:1;min-height:0;display:flex;flex-direction:column}
+.dtree h3{flex:none}
+.dtree .dt{flex:1;min-height:0;overflow:auto}
+.col-right{display:flex;flex-direction:column;gap:14px;min-height:0}
+/* الجيدج بطوله الطبيعي، وجدول الأسعار ياخد الباقي ويسكرول جوّه (مايطفحش تحت الفوتر) */
+.col-right>.gauge{flex:none}
+.col-right>.panel:not(.gauge){flex:1;min-height:0;display:flex;flex-direction:column}
+.col-right>.panel:not(.gauge)>h3{flex:none}
+.mini-scroll{flex:1;min-height:0;overflow:auto}
+@media(max-width:900px){.head-filters{width:100%;margin-inline-start:0}.kpis{grid-template-columns:repeat(2,1fr)}.analysis-grid{grid-template-columns:1fr}}
+/* ===== الفوتر: تبويبات زي التكاليف ===== */
+/* الهوية (لون/ظل) من pz-footer المشترك — هنا الـlayout بس */
+.tabbar{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 16px;z-index:50}
+/* أزرار التبويب من pz-tabbar (on-dark) */
+.panel{background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+.panel h3{margin:0 0 12px;font-size:.86rem;color:var(--green-ink);font-weight:800;display:flex;align-items:center;gap:7px}
+/* ===== gauge ===== */
+.gauge{text-align:center}
+.gauge-box{position:relative;width:220px;height:132px;margin:6px auto 0}
+.gauge-box svg{display:block}
+.gauge-pct{position:absolute;left:0;right:0;bottom:6px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1}
+.gp-pct{font-size:2.1rem;font-weight:900;color:var(--green-ink)}
+.gp-val{font-size:.82rem;font-weight:800;color:var(--text-muted)}
+.gauge-ends{position:relative;width:220px;margin:2px auto 0;height:16px;direction:ltr}
+.gauge-ends span{position:absolute;bottom:0;font-size:.68rem;font-weight:800;color:var(--text-muted)}
+.gauge-ends .lo{left:6px} .gauge-ends .hi{right:6px}
+/* ===== matrix (3 مستويات: مقاول ← نشاط ← مستخلص) ===== */
+table.mx td:first-child{text-align:right}
+.mx-r.hide{display:none}
+.mx-r.expandable{cursor:pointer}
+.mx-tri{display:inline-block;transition:transform .15s ease;color:var(--text-muted);font-size:.7rem}
+.mx-r.open .mx-tri{transform:rotate(90deg)}
+.mx-r.lvl0 td:first-child{font-weight:800;color:var(--green-ink)}   /* مقاول */
+.mx-r.lvl1 td:first-child{font-weight:700}                          /* نشاط */
+.mx-r.lvl2 td:first-child{color:var(--text-muted)}                  /* مستخلص (ورقة) */
+/* صف الإجمالي — بنفس شكل الهيدر (أخضر متدرّج + أبيض). specificity عالية عشان تغلب
+   ستايل pz-table الافتراضي للـtfoot (table.pz-table tfoot td = فاتح + نص أخضر) */
+table.mx.pz-table tfoot td{position:sticky;bottom:0;z-index:2;
+  background:linear-gradient(180deg,var(--pzt-green2),var(--pzt-green));color:#fff;
+  padding:9px 11px;text-align:center;font-weight:700;font-size:.72rem;white-space:nowrap;
+  border-top:2px solid rgba(0,0,0,.08);font-variant-numeric:tabular-nums}
+table.mx.pz-table tfoot td:first-child{border-end-start-radius:10px;text-align:center}
+table.mx.pz-table tfoot td:last-child{border-end-end-radius:10px}
+.ar{color:var(--green-ink);display:inline-flex;align-items:center;gap:6px}
+.barwrap{display:inline-flex;align-items:center;gap:7px;justify-content:center}
+.barbg{width:60px;height:8px;border-radius:99px;background:var(--border-color);overflow:hidden;display:inline-block}
+/* خط الجيدج وخطوط الشجرة — اللون من التوكن عشان يتبدّل لحظياً مع الثيم */
+.gauge-track{stroke:var(--border-color)}
+.dt-link{stroke:var(--border-color)}
+.dt-link.sel{stroke:var(--primary-green)}
+.prog{height:100%;border-radius:99px;display:block}
+.pct{font-size:.72rem;font-weight:800;min-width:32px;display:inline-block}
+/* ===== decomposition tree (3 مستويات + تمركز الأب في نص أولاده) ===== */
+.dt{position:relative;direction:ltr}
+.dt-body{position:relative;display:flex;direction:ltr;align-items:flex-start;gap:64px;padding:4px 4px 8px;width:max-content;min-width:100%;transform-origin:top left}
+.dt-col{position:relative;z-index:1;display:flex;flex-direction:column;gap:12px;min-width:158px;direction:rtl}
+/* حاوية النودات — تمركز الأب لحظي (بلا transition) عشان الخطوط تفضل متوصّلة */
+.dt-nodes{display:flex;flex-direction:column;gap:14px}
+.dt-links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
+.dt-hd{font-size:.74rem;font-weight:800;color:var(--text-main);background:var(--bg-elevated);border:1px solid var(--border-color);
+       border-radius:8px;padding:6px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dt-hd.metric{background:var(--primary-green);color:#fff;border-color:transparent}
+.dt-hd .cx{color:var(--text-muted);font-size:.7rem}
+.dt-node{position:relative;background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:8px;padding:8px 11px 9px;
+         box-shadow:0 1px 2px rgba(16,24,40,.06);min-width:158px;cursor:pointer;transition:box-shadow .15s,transform .08s}
+.dt-node:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(16,24,40,.12)}
+.dt-node .rk{position:absolute;inset-inline-start:8px;top:8px;font-size:.6rem;color:var(--text-muted);font-weight:800}
+.dt-node .nl{display:block;font-size:.76rem;font-weight:700;color:var(--text-main);padding-inline-start:14px}
+.dt-node .nv{display:block;font-size:.98rem;font-weight:900;color:var(--text-main);font-variant-numeric:tabular-nums;margin:1px 0 6px;padding-inline-start:14px}
+.dt-node .nb{display:block;height:5px;border-radius:99px;background:var(--border-color);overflow:hidden}
+.dt-node .nb i{display:block;height:100%;border-radius:99px;background:var(--text-muted)}
+.dt-node.sel{border-color:var(--primary-green);box-shadow:0 0 0 2px rgba(10,92,74,.15),0 4px 12px rgba(10,92,74,.12)}
+.dt-node.sel .nb i{background:var(--primary-green)}
+.dt-node.root{background:linear-gradient(150deg,var(--primary-green2),var(--primary-green));border-color:transparent;
+  padding:14px 16px;box-shadow:0 6px 18px rgba(7,66,55,.28);text-align:center}
+.dt-node.root .nl,.dt-node.root .nv{color:#fff;padding-inline-start:0}
+.dt-node.root .nl{font-size:.68rem;font-weight:800;opacity:.85;letter-spacing:.4px}
+.dt-node.root .nv{font-size:1.25rem;margin:4px 0 0;letter-spacing:-.3px}
+.dt-node .expand{position:absolute;right:-11px;left:auto;top:50%;transform:translateY(-50%);
+  width:22px;height:22px;border-radius:50%;background:var(--bg-elevated);color:var(--green-ink);
+  display:grid;place-items:center;font-size:.85rem;font-weight:900;line-height:1;
+  box-shadow:0 2px 6px rgba(0,0,0,.2);border:1.5px solid var(--green-ink);z-index:3}
+.dt-node.open .expand{background:var(--primary-green);color:#fff}
+.dt-col{animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}

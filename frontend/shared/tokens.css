@@ -35,7 +35,100 @@
     /* محايدات فاتحة متوافقة مع WCAG AA (تباين ≥ 4.5:1 على الخلفيات الفاتحة) */
     --pz-text-muted: #4b5563;   /* بدل #64748b الخافت */
     --pz-border: #e2e8f0;
+
+    /* ═══ ألوان الهوية القانونية (مصدر واحد لكل الصفحات — فاتح) ═══ */
+    --bg-body: #F4F5F7;
+    --bg-card: #ffffff;
+    --bg-elevated: #f8fafc;   /* سطح مُرتفع لكارت متداخل جوّه كارت (يبان بالحد في الفاتح، وبلون أفتح في الداكن) */
+    --text-main: #3A3A3A;
+    --text-muted: #4b5563;
+    --border-color: #e2e8f0;
+    --primary-green: #0b3d6b;
+    --primary-green2: #1560a8;   /* الأخضر الأفتح (تدرّجات الهيدر) — غيّر الاتنين لتبديل هوية اللون */
+    --accent-orange: #EE7A00;
+    --danger-color: #ef4444;
+    --shadow: var(--pz-shadow-md);   /* ظل الكروت الموحّد (فاتح) */
+
+    /* ألوان مساعدة مشتركة (كانت مكررة في cost/data-entry/admin) */
+    --bg-header: var(--primary-green);
+    --accent-pink: #C11A5B;
+    --teal-card: #1F9E89;
+    --white: #ffffff;
+    --success-color: #10b981;
+    --warning-color: #f59e0b;
+    --shadow-sm: var(--pz-shadow-sm);
+    --shadow-md: var(--pz-shadow-md);
+    /* --shadow-lg مش هنا عمدًا: pz-loading.css بيستخدمه، وتعريفه عام كان هيغيّر ظل
+       كارت التحميل في reconcile/subcontract — بيتعرّف في صفحات cost/data-entry/admin بس */
 }
+
+/* ═══ الثيمات المختارة (5): light(الأزرق الافتراضي) · emerald · violet · sand · dark ═══
+   theme.js بيحط data-theme دايمًا، فالثيم المختار بيغلب نظام التشغيل.
+   light = بلوك :root الأساسي فوق (ما يحتاجش بلوك). كل ثيم بيغيّر التوكنات القانونية بس. */
+
+/* أخضر زمرّدي */
+:root[data-theme="emerald"] {
+    --bg-body: #f2f7f4; --bg-card: #ffffff; --bg-elevated: #e8f1ec;
+    --text-main: #14231e; --text-muted: #5b6b64; --border-color: #d6e4dd;
+    --primary-green: #0b5c3b; --primary-green2: #12805a;
+    --accent-orange: #EE7A00; --danger-color: #dc2626;
+    --shadow: var(--pz-shadow-md);
+}
+/* بنفسجي */
+:root[data-theme="violet"] {
+    --bg-body: #f5f3fb; --bg-card: #ffffff; --bg-elevated: #ece7f8;
+    --text-main: #1f1830; --text-muted: #635b78; --border-color: #e0d9f0;
+    --primary-green: #5b3b8c; --primary-green2: #7e57c2;
+    --accent-orange: #EE7A00; --danger-color: #dc2626;
+    --shadow: var(--pz-shadow-md);
+}
+/* كهرماني دافئ */
+:root[data-theme="sand"] {
+    --bg-body: #f7f3ec; --bg-card: #ffffff; --bg-elevated: #f0e8da;
+    --text-main: #2b2416; --text-muted: #6f6552; --border-color: #e6dcc9;
+    --primary-green: #8a5a1a; --primary-green2: #b9822f;
+    --accent-orange: #2f80c2; --danger-color: #dc2626;
+    --shadow: var(--pz-shadow-md);
+}
+
+/* ═══ الوضع الداكن الموحّد للألوان القانونية ═══
+   theme.js بيحط data-theme على <html> دايمًا قبل الرسم (ولو التخزين مقفول بيتبع وضع الجهاز)،
+   فمفيش حاجة لبلوك @media (prefers-color-scheme) منفصل. */
+:root[data-theme="dark"] {
+    --bg-body: #0f172a;
+    --bg-card: #1e293b;
+    --bg-elevated: #334155;
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --border-color: #334155;
+    --primary-green: #0b3d6b;
+    --primary-green2: #1560a8;   /* الأخضر الأفتح (تدرّجات الهيدر) — غيّر الاتنين لتبديل هوية اللون */
+    --accent-orange: #EE7A00;
+    --danger-color: #ef4444;
+    --shadow: 0 4px 14px rgba(0,0,0,.4);
+}
+
+/* ═══════════ حالة الفراغ الموحّدة (لا توجد بيانات) ═══════════ */
+.pz-empty {
+    text-align: center; color: var(--text-muted);
+    padding: 40px 24px; background: var(--bg-card);
+    border: 1px dashed var(--border-color); border-radius: 16px;
+}
+.pz-empty .emo, .pz-empty .cv-emoji { font-size: 44px; display: block; margin-bottom: 8px; }
+.pz-empty b { font-size: 20px; color: var(--text-main); }
+
+/* ═══════════ اسكرول بار موحّد (شكل واحد لكل الحاويات) ═══════════ */
+* { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }   /* Firefox */
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--primary-green, #074237); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) * { scrollbar-color: #475569 transparent; }
+    :root:not([data-theme]) *::-webkit-scrollbar-thumb { background: #475569; }
+}
+:root[data-theme="dark"] * { scrollbar-color: #475569 transparent; }
+:root[data-theme="dark"] *::-webkit-scrollbar-thumb { background: #475569; }
 
 /* ═══════════ حلقة تركيز واضحة للتنقل بالكيبورد (Accessibility) ═══════════ */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {

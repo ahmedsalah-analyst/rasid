@@ -1,0 +1,297 @@
+// ══════════════════════════════════════════════════════════════
+//  P-Zone — Cost Control | مخطط قاعدة البيانات (MySQL) — نسخة مصحّحة v2
+//  إصلاحات: parse errors + decimal(8,12) الباطل + اتجاهات + تكرار أعمدة
+//  الصقه في https://dbdiagram.io
+//  ملاحظة: مفيش FK فعلي؛ العلاقات منطقية (مستنتجة).
+// ══════════════════════════════════════════════════════════════
+
+Project pzone_cost_control {
+  database_type: 'MySQL'
+  Note: 'نظام التحكم في تكاليف المشاريع — P-Zone'
+}
+
+// ── قوائم (lookup) ──
+Table "Pzone_Role" {
+  id int [pk, not null, note: 'auto-increment']
+  "Pzone_Role" varchar(100) [note: 'Main / Sub Contractor']
+}
+Table "حاله المشروع" {
+  id int [pk, not null, note: 'auto-increment']
+  "حاله المشروع" varchar(100) [note: 'Finished, Working, Handing over, Hold']
+}
+Table "نوع اليومية" {
+  id int [pk, not null, note: 'auto-increment']
+  "نوع اليومية" varchar(50) [note: 'عامة/عملاء/موردين/المخزن/اصول']
+}
+Table "حاله المستخلص" {
+  id int [pk, not null, note: 'auto-increment']
+  "حاله المستخلص" varchar(50) [note: 'معتمد / غير معتمد']
+}
+Table "المقاولين" {
+  "كود المقاول" int [pk, not null, note: 'auto-increment']   // كان "كود القاول" (إملائي)
+  "اسم المقاول" varchar(150)
+  "تخصص المقاولين" text
+}
+Table "الوحدة" {
+  id int [pk, not null, note: 'auto-increment']
+  "الوحدة" varchar(20)
+}
+Table "النشاط" {
+  id int [pk, not null, note: 'auto-increment']
+  "النشاط" varchar(20)
+}
+
+// ── جداول الشغل ──
+Table "المشاريع" {
+  "كود المشروع" int [pk, not null]
+  "اسم المشروع" varchar(100) [not null]
+  Start_date_planned date
+  Start_date_Actual date
+  Finish_Date_Actual date
+  Finish_Date_planned date [note: 'generated']
+  Contract_Date date
+  "Contract_Duration(Month)" int
+  Contract_Value decimal(19,4)
+  "V.Os_Value" decimal(19,4)
+  Total_Contract decimal(19,4) [note: 'generated']
+  "note" text
+  "مر من الجدول الزمني" decimal(38,20) [note: 'generated']
+  Status varchar(70) [note: 'النص الخام']
+  id_Status int [note: 'FK → حاله المشروع.id']
+  Contract_Status varchar(70)
+  Estimated varchar(100)
+  Project_Manager varchar(150) [not null]
+  sector varchar(150)
+  Water_Area decimal(18,2) [not null]
+  Water_Volume decimal(18,2) [not null]
+  client varchar(150)
+  id_Pzone_Role int [note: 'FK → Pzone_Role.id']
+  Latitude decimal(38,20) [note: 'generated']
+  Longitude decimal(38,20) [note: 'generated']
+  is_deleted tinyint(1) [not null, default: 0]
+  // شِلت: "حاله المستخلص كود" (حالة مستخلص مالهاش مكان على المشروع)
+  // شِلت: Pzone_Role int المكرّر (اكتفينا بـ id_Pzone_Role)
+}
+
+Table "شجرة الحسابات" {
+  "كود تفاصيل التكاليف" int [pk, not null]
+  "تفاصيل التكاليف" varchar(100) [not null]
+  "كود نوع التكلفة" int [not null]
+  "نوع التكلفة" varchar(100) [not null]
+  "كود التكلفة" int [not null]
+  "التكلفة" varchar(100) [not null]
+  "كود تكلفة المشروع" int [not null]
+  "تكلفة المشروع" varchar(100) [not null]
+  "اختصار التكلفة" varchar(100) [not null]
+  is_deleted tinyint(1)
+}
+
+Table "التحليل" {
+  "مسلسل" int [pk, not null, note: 'auto-increment']
+  "كود المشروع" int [not null]
+  "تاريخ القيد" date
+  "كود نوع اليومية" int [note: 'FK → نوع اليومية.id']
+  "نوع اليومية" varchar(100) [note: 'نص خام (denorm)']
+  "رقم القيد" int
+  "كود تفاصيل التكاليف" int [not null]
+  "شرح القيد" text
+  "عدد" decimal(18,10)
+  "السعر" decimal(18,10)
+  "اجمالي التكلفة" decimal(38,20) [note: 'generated']
+  is_deleted tinyint(1)
+  Ref_Key varchar(53) [note: 'generated']
+}
+
+Table "مركز التكلفة" {
+  id int [pk, not null, note: 'auto-increment']
+  "كود المشروع" int
+  "تاريخ القيد" date
+  "كود نوع اليومية" int [note: 'FK → نوع اليومية.id']
+  "نوع اليومية" varchar(50) [note: 'نص خام (denorm)']
+  "رقم القيد" int
+  "مدين" decimal(18,2)
+  "دائن" decimal(18,2)
+  "الملاحظات" text
+  is_deleted tinyint(1) [not null]
+}
+
+Table client_invoice {   // كان client_invoce (إملائي)
+  id int [pk, not null, note: 'auto-increment']   // كان "id pk" بدون نوع
+  project_code int [not null, note: 'كود المشروع']
+  Submitted_Date date
+  abstract_no int [not null, note: 'رقم المستخلص']
+
+  "سابق تحت الاعتماد" decimal(15,2) [default: 0.00]
+  "حالي تحت الاعتماد" decimal(15,2) [default: 0.00]
+  "إجمالي تحت الاعتماد" decimal(15,2) [default: 0.00]
+  "صافي الاستقطاعات تحت الاعتماد" decimal(15,2) [default: 0.00]
+  "سابق بعد الاستقطاعات تحت الاعتماد" decimal(15,2) [default: 0.00]
+  "حالي بعد الاستقطاعات تحت الاعتماد" decimal(15,2) [default: 0.00]
+  "إجمالي بعد الاستقطاعات تحت الاعتماد" decimal(15,2) [default: 0.00]
+
+  "سابق معتمد" decimal(15,2) [default: 0.00]
+  "حالي معتمد" decimal(15,2) [default: 0.00]
+  "إجمالي معتمد" decimal(15,2) [default: 0.00]
+  "صافي الاستقطاعات معتمد" decimal(15,2) [default: 0.00]
+  "سابق بعد الاستقطاعات معتمد" decimal(15,2) [default: 0.00]
+  "حالي بعد الاستقطاعات معتمد" decimal(15,2) [default: 0.00]
+  "إجمالي بعد الاستقطاعات معتمد" decimal(15,2) [default: 0.00]
+
+  "حاله المستخلص كود" int [note: 'FK → حاله المستخلص.id']
+  // شِلت "حاله المستخلص" int المكرّر
+  "تاريخ الاعتماد" date
+  "النسبه من العقد حتي آخر مستخلص" decimal(5,2)
+  "تحصيلات الشهر" decimal(15,2) [default: 0.00]
+  note text
+  is_deleted tinyint(1) [not null, default: 0]
+
+  indexes {
+    (project_code, abstract_no) [unique]   // يمنع تكرار نفس المستخلص للمشروع
+  }
+}
+
+Table "جدول مقاولات الباطن" {
+  id int [pk, not null, note: 'auto-increment']
+  "تاريخ" date
+  "رقم المستخلص" int
+  "إسم المقاول" text
+  "كود المقاول" int [note: 'FK → المقاولين.كود المقاول']
+  "تخصص المقاولين" varchar(150)
+  "كود النشاط" int [note: 'FK → النشاط.id — كان varchar(150) غلط']
+  "النشاط" varchar(150) [note: 'نص خام (denorm)']
+  "كود المشروع" int
+  "اسم المشروع" text
+  "المنطقة" varchar(150)
+  "اسم العنصر" varchar(150)
+  "نطاق الأعمال" varchar(150)
+  "كود الوحدة" int [note: 'FK → الوحدة.id']
+  "الوحدة" varchar(20)
+  // كل decimal(8,12) كانت باطلة (scale>precision) — اتصحّحت:
+  "السعر" decimal(18,4)
+  "الكمية" decimal(18,4)
+  "الكمية الصافية" decimal(18,4)
+  "نسبة الانجاز" decimal(5,2)
+  "حجم الاعمال الحالي" decimal(18,4)
+  "الصافي بعد الضريبة 1%" decimal(18,4)
+  "الاجمالي شامل ضريبة القيمة المضافة" decimal(18,4)
+  "ملاحظات الضرائب" varchar(150)
+  "ملاحظات" text
+  "قيمة العقد" decimal(18,4)
+}
+
+// ── جداول النظام ──
+Table audit_log {
+  id bigint [pk, not null, note: 'auto-increment']
+  source varchar(20) [not null]
+  batch_id char(36)
+  table_name varchar(200) [not null]
+  operation varchar(10) [not null]
+  pk_value varchar(255)
+  changes json
+  rows_affected int
+  status varchar(20)
+  error_msg text
+  changed_by varchar(190)
+  ip_address varchar(45)
+  changed_at datetime [not null]
+  user_id int
+  indexes {
+    changed_at
+    table_name
+    changed_by
+    source
+    batch_id
+  }
+}
+
+Table app_users {
+  user_id int [pk, not null, note: 'auto-increment']
+  Username varchar(100) [unique, not null]
+  Name varchar(100) [not null]
+  Password_Hash varchar(100) [not null]
+  permissions varchar(100) [not null]
+  last_file_path text
+  last_sheet varchar(255)
+  last_table varchar(255)
+  allowed_tables text
+  failed_attempts int [not null]
+  locked_until datetime
+  // الواقع فيه كمان: last_login, last_login_ip, email, phone, session_version
+}
+
+Table dimdate {
+  DateKey int [pk, not null]
+  Date date [unique, not null]
+  Year int [not null]
+  Quarter int [not null]
+  Month int [not null]
+  Day int [not null]
+  YearMonth int [not null]
+  MonthName_EN varchar(20) [not null]
+  MonthName_AR varchar(20) [not null]
+  DayName_EN varchar(20) [not null]
+  DayName_AR varchar(20) [not null]
+  DayOfYear int [not null]
+  WeekOfYear int [not null]
+  IsWeekend tinyint(1) [not null]
+  Holiday varchar(100)
+  IsHoliday tinyint(1) [not null]
+}
+
+// ══ العلاقات (اتجاه موحّد child > parent، عوامل صحيحة) ══
+Ref: "التحليل"."كود المشروع"        > "المشاريع"."كود المشروع"
+Ref: "مركز التكلفة"."كود المشروع"   > "المشاريع"."كود المشروع"
+Ref: "التحليل"."كود تفاصيل التكاليف" > "شجرة الحسابات"."كود تفاصيل التكاليف"
+
+Ref: "التحليل"."كود نوع اليومية"     > "نوع اليومية".id
+Ref: "مركز التكلفة"."كود نوع اليومية" > "نوع اليومية".id
+Ref: "المشاريع".id_Status           > "حاله المشروع".id
+Ref: "المشاريع".id_Pzone_Role       > "Pzone_Role".id
+
+// dimdate (child.date > dimdate.Date) — اتجاه موحّد
+Ref: "التحليل"."تاريخ القيد"        > dimdate.Date
+Ref: "مركز التكلفة"."تاريخ القيد"   > dimdate.Date
+Ref: "المشاريع".Start_date_planned  > dimdate.Date
+Ref: "المشاريع".Start_date_Actual   > dimdate.Date
+Ref: "المشاريع".Finish_Date_Actual  > dimdate.Date
+Ref: "المشاريع".Contract_Date       > dimdate.Date
+Ref: "المشاريع".Finish_Date_planned > dimdate.Date
+
+// client_invoice
+Ref: "client_invoice".project_code       > "المشاريع"."كود المشروع"   // كان معكوس <
+Ref: "client_invoice"."تاريخ الاعتماد"   > dimdate.Date
+Ref: "client_invoice".Submitted_Date     > dimdate.Date
+Ref: "client_invoice"."حاله المستخلص كود" > "حاله المستخلص".id
+
+// مقاولات الباطن
+Ref: "جدول مقاولات الباطن"."كود المقاول"  > "المقاولين"."كود المقاول"
+Ref: "جدول مقاولات الباطن"."كود المشروع"  > "المشاريع"."كود المشروع"
+Ref: "جدول مقاولات الباطن"."كود النشاط"   > "النشاط".id
+Ref: "جدول مقاولات الباطن"."كود الوحدة"   > "الوحدة".id
+Ref: "جدول مقاولات الباطن"."تاريخ"        > dimdate.Date
+
+// نظام
+Ref: audit_log.user_id > app_users.user_id
+
+TableGroup "جداول الشغل" {
+  "المشاريع"
+  "شجرة الحسابات"
+  "التحليل"
+  "مركز التكلفة"
+  client_invoice
+  "جدول مقاولات الباطن"
+  dimdate
+}
+TableGroup "قوائم (lookup)" {
+  "Pzone_Role"
+  "حاله المشروع"
+  "نوع اليومية"
+  "حاله المستخلص"
+  "المقاولين"
+  "الوحدة"
+  "النشاط"
+}
+TableGroup "جداول النظام" {
+  app_users
+  audit_log
+}

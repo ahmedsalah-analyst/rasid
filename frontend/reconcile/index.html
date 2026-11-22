@@ -1,0 +1,93 @@
+<!-- reconcile/index.html — شاشة مطابقة القيود (pvt_بالقيد) -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مطابقة القيود</title>
+{{ css("/vendor/fonts/tajawal.css", "tokens") }}
+{{ js("csrf", "theme", "brand", "pz-format") }}
+{{ jsd("pz-header") }}
+{{ css("/vendor/fontawesome/all.min.css", "pz-select", "pz-table", "pz-btn", "pz-header", "pz-search", "pz-loading", "pz-footer", "pz-page", "pz-modal", "index.css") }}
+{{ jsd("pz-select", "pz-table", "pz-modal", "index.js") }}
+
+<body class="pz-page">
+  <!-- الهيدر الأخضر -->
+  <header class="pz-header">
+    <div class="pz-header-brand">
+      <img src="/img/logo.PNG" data-brand-alt alt="P.Zone" class="pz-header-logo">
+      <div>
+        <h1><i class="fa-solid fa-scale-balanced"></i> مطابقة القيود</h1>
+        <div class="sub">مركز التكلفة ↔ التحليل النهائي — لكل قيد</div>
+      </div>
+    </div>
+
+    <div class="head-filters">
+      <div class="slicer grow pz-filter"><label>بحث عام</label>
+        <input id="fSearch" class="pz-search" type="text" placeholder="رقم القيد / المشروع / الحالة…">
+      </div>
+      <button id="fClearAll" class="pz-btn ghost sm on-dark" title="مسح كل فلاتر الأعمدة"><i class="fa-solid fa-filter-circle-xmark"></i></button>
+      <button id="fExcel" class="pz-btn ghost sm on-dark" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i></button>
+      <button id="fPdf" class="pz-btn ghost sm on-dark" title="طباعة / PDF"><i class="fa-solid fa-file-pdf"></i></button>
+      <button id="fRefresh" class="hf-refresh pz-btn round on-dark" title="تحديث البيانات">↻</button>
+    </div>
+
+    <div class="pz-header-actions">
+      <button class="pz-btn round on-dark" id="themeToggleBtn" title="مظهر الموقع"><i class="fa-solid fa-palette"></i></button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- شريط الحالة: آخر تحديث + عدّادات -->
+    <div class="rc-statusbar">
+      <span class="rc-updated"><i class="fa-solid fa-calendar-check"></i> البيانات حتى: <b id="rcDataDate">—</b></span>
+      <span class="rc-counts">
+        <span id="rcTotal">0</span> قيد
+        · <span class="rc-reddot"></span> <b id="rcRed">0</b> مختلف (|الفرق|&gt;<span id="rcThr">10</span>)
+      </span>
+      <span class="rc-updated rc-sync"><i class="fa-solid fa-clock-rotate-left"></i> آخر مزامنة: <b id="rcAt">—</b></span>
+    </div>
+
+    <div class="rc-scroll pz-table-scroll">
+      <table id="rcTable" class="rc pz-table pz-zebra" data-colfilter="manual">
+        <thead>
+          <tr>
+            <th data-col="رقم القيد" data-filter="num" class="sortable num"><span class="th-lbl">رقم القيد</span></th>
+            <th data-col="كود المشروع" data-filter="list" class="sortable"><span class="th-lbl">كود المشروع</span></th>
+            <th data-col="الحالة" data-filter="list" class="sortable"><span class="th-lbl">الحالة</span></th>
+            <th data-col="مدين_المركز" data-filter="num" class="sortable num"><span class="th-lbl">مدين المركز</span></th>
+            <th data-col="دائن_المركز" data-filter="num" class="sortable num"><span class="th-lbl">دائن المركز</span></th>
+            <th data-col="صافي_المركز" data-filter="num" class="sortable num"><span class="th-lbl">صافي المركز</span></th>
+            <th data-col="إجمالي_التحليل" data-filter="num" class="sortable num"><span class="th-lbl">إجمالي التحليل</span></th>
+            <th data-col="الفرق" data-filter="num" data-filter-check="الأحمر فقط (|الفرق|&gt;10)" class="sortable num"><span class="th-lbl">الفرق</span></th>
+            <th data-col="ملاحظة" class="rc-note-col"><span class="th-lbl">ملاحظات</span></th>
+          </tr>
+        </thead>
+        <tbody id="rcBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-state hidden" id="rcEmpty">مفيش نتائج</div>
+  </main>
+
+  <!-- الترقيم في فوتر البراند الموحّد (pz-footer) -->
+  <footer class="rc-footer pz-footer">
+    <div class="rc-pager">
+      <button id="rcPrev" class="pz-btn ghost sm on-dark" disabled><i class="fa-solid fa-angle-right"></i> السابق</button>
+      <span class="rc-pageinfo">صفحة <b id="rcPage">1</b> / <b id="rcPages">1</b></span>
+      <button id="rcNext" class="pz-btn ghost sm on-dark" disabled>التالي <i class="fa-solid fa-angle-left"></i></button>
+      <span class="rc-pagesize">
+        <label>لكل صفحة</label>
+        <select id="rcSize"><option>100</option><option>200</option><option>500</option></select>
+      </span>
+    </div>
+  </footer>
+
+  <!-- نسخة الطباعة/PDF (موحّدة من pz-table: #pz-print) -->
+  <div id="pz-print" class="pz-print" hidden></div>
+
+  <!-- شاشة تحميل -->
+  <div id="rcLoading" class="loading-overlay hidden">
+    <div class="loading-card">
+      <div class="loading-spinner"></div>
+      <p>جاري التحميل…</p>
+    </div>
+  </div>
+
+</body>

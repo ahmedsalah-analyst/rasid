@@ -23,11 +23,17 @@ from flask import Flask, jsonify
 import config          # noqa: F401 — لازم يفضل متسورد هنا (اختبارات بتعمل patch لـ app.config.verify_user)
 import core
 import reports
-from core import limiter, install_security, LoopbackProxyFix, _db, _excel_cache  # noqa: F401
+from core import limiter, cache, install_security, LoopbackProxyFix, _db, _excel_cache  # noqa: F401
+from flask_compress import Compress
 from auth import bp_auth
 from account import bp_account
+from reports import bp_reports
 from data_entry import bp_data
 from admin_panel import bp_admin
+from crm import bp_crm
+from subcontract import bp_subcontract
+from reconcile import bp_reconcile
+from export_api import bp_export
 from pages import bp_pages
 
 
@@ -62,12 +68,16 @@ def create_app() -> Flask:
     app.config["SESSION_PERMANENT"]       = False
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-    app.config["SESSION_COOKIE_SECURE"]   = os.environ.get("FLASK_HTTPS", "0") == "1"
+    # الإنتاج HTTPS دايمًا (Tailscale Funnel) → كوكي الجلسة + CSRF لازم Secure.
+    # الاختبارات بتظبط FLASK_HTTPS=0 عشان تشتغل على http.
+    app.config["SESSION_COOKIE_SECURE"]   = os.environ.get("FLASK_HTTPS", "1") == "1"
     # ── حد أقصى لحجم الملف المرفوع (50 MB) ──
     app.config["MAX_CONTENT_LENGTH"]      = 50 * 1024 * 1024
 
     # الإضافات والأمان
     limiter.init_app(app)
+    cache.init_app(app)     # كاش التقارير (FileSystemCache)
+    Compress(app)           # ضغط gzip تلقائي لكل الردود (بدل الضغط اليدوي)
     install_security(app)   # CSRF + الهيدرز الأمنية + فلتر الـ IP
 
     @app.errorhandler(413)
@@ -77,8 +87,13 @@ def create_app() -> Flask:
     # تسجيل الـ blueprints (pages آخر واحد عشان الـ catch-all بتاعه ميغطّيش غيره)
     app.register_blueprint(bp_auth)
     app.register_blueprint(bp_account)
+    app.register_blueprint(bp_reports)
     app.register_blueprint(bp_data)
     app.register_blueprint(bp_admin)
+    app.register_blueprint(bp_crm)
+    app.register_blueprint(bp_subcontract)
+    app.register_blueprint(bp_reconcile)
+    app.register_blueprint(bp_export)
     app.register_blueprint(bp_pages)
 
     return app
@@ -117,7 +132,7 @@ def start_background_jobs():
     """المهام الخلفية (تنظيف الرفعات القديمة + كاش التقارير + تنظيف الأوديت) —
     بتشتغل في وضع السيرفر بس (مش وقت الاختبارات)."""
     core.start_cleanup_job()
-    reports.start_reports_jobs()
+    reports.start_reports_jobs(app)
     threading.Thread(target=_audit_prune_loop, daemon=True).start()
 
 
@@ -131,4 +146,4 @@ if __name__ == "__main__":
     # في العملية الفعلية بس (WERKZEUG_RUN_MAIN) عشان الخيوط ماتتكررش.
     if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
         start_background_jobs()
-    app.run(host="0.0.0.0", port=5010, debug=False, use_reloader=True, threaded=True)
+    app.run(host="0.0.0.0", port=5000, debug=False, use_reloader=True, threaded=True)

@@ -13,16 +13,19 @@
                من مكانها لما نبدّل لغة الصفحة لـ RTL (عربي) */
             direction: ltr;
         }
-        #lang-btn, #help-btn, #theme-btn {
-            padding: 7px 16px;
+        /* شكل الأزرار الزجاجية المشترك (أزرار التحكم + إغلاق الإطار + قائمة الحساب) */
+        #lang-btn, #help-btn, #theme-btn, #frame-close-btn, #user-menu-btn {
             background: rgba(255, 255, 255, 0.08);
             border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 20px;
             color: #e0e0ff;
+            cursor: pointer;
+        }
+        #lang-btn, #help-btn, #theme-btn {
+            padding: 7px 16px;
+            border-radius: 20px;
             font-family: 'Tajawal', sans-serif;
             font-size: 0.82rem;
             font-weight: 500;
-            cursor: pointer;
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             transition: background 0.3s, border-color 0.3s, color 0.3s, transform 0.2s;
@@ -230,7 +233,14 @@
         }
         body.framed .grid-item.active a,
         body.framed .grid-item.active .icon-box { color: #fff; }
-        body.framed .grid-item .icon-box { font-size: 1.2rem; width: 26px; flex-shrink: 0; text-align: center; }
+        /* في السايدبار: أيقونة عادية صغيرة بدون الحلقة الزجاجية (الحلقة للهوم-جريد بس) */
+        body.framed .grid-item .icon-box {
+            font-size: 1.2rem; width: 28px; height: 28px; flex-shrink: 0;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: none; border: none; border-radius: 0;
+            backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+        }
+        body.framed .grid-item:hover .icon-box { background: none; border: none; box-shadow: none; transform: none; }
         /* الاسم بقى ظاهر جنب الأيقونة (منيو كامل) */
         body.framed .grid-item a,
         body.framed .grid-item span {
@@ -280,13 +290,9 @@
         }
         #frame-close-btn {
             padding: 8px 18px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 20px;
-            color: #e0e0ff;
             font-family: 'Tajawal', sans-serif;
             font-size: 0.85rem;
-            cursor: pointer;
             display: flex;
             align-items: center;
             gap: 8px;
@@ -414,11 +420,7 @@
             align-items: center;
             gap: 6px;
             padding: 5px 12px 5px 7px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 22px;
-            color: #e0e0ff;
-            cursor: pointer;
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             transition: background 0.2s, border-color 0.2s;
@@ -486,57 +488,10 @@
         #um-admin { color: #7ee0ff; text-decoration: none; }
         #um-admin:hover { background: rgba(0, 210, 255, 0.1); }
 
-        /* ══════════════ مودال تغيير كلمة المرور ══════════════ */
-        #pw-modal {
-            position: fixed;
-            inset: 0;
-            z-index: 3000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(0, 0, 0, 0.55);
-        }
-        #pw-modal.hidden { display: none; }
-        .pw-card {
-            width: 320px;
-            max-width: calc(100vw - 32px);
-            background: rgba(18, 20, 34, 0.99);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            border-radius: 14px;
-            padding: 22px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-            direction: rtl;
-            font-family: 'Tajawal', 'Tajawal', sans-serif;
-        }
-        .pw-card h3 { font-size: 1rem; color: #fff; margin-bottom: 14px; text-align: center; }
-        .pw-card input {
-            width: 100%;
-            margin-bottom: 10px;
-            padding: 10px 12px;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 8px;
-            color: #fff;
-            font-family: inherit;
-            font-size: 0.85rem;
-        }
-        .pw-card input:focus { border-color: #00d2ff; outline: none; }
-        #pw-msg { font-size: 0.78rem; min-height: 18px; margin: 2px 0 10px; text-align: center; }
-        #pw-msg.ok { color: #34d399; }
-        #pw-msg.err { color: #ff8a8a; }
-        .pw-actions { display: flex; gap: 10px; justify-content: flex-end; }
-        .pw-btn-outline, .pw-btn-primary {
-            padding: 9px 20px;
-            border-radius: 20px;
-            cursor: pointer;
-            font-family: inherit;
-            font-size: 0.85rem;
-            border: 1px solid transparent;
-        }
-        .pw-btn-outline { background: none; border-color: rgba(255, 255, 255, 0.25); color: #cfd0e6; }
-        .pw-btn-outline:hover { background: rgba(255, 255, 255, 0.08); }
-        .pw-btn-primary { background: #00d2ff; color: #00131a; font-weight: 600; }
-        .pw-btn-primary:hover { filter: brightness(1.08); }
+        /* مودال تغيير كلمة المرور: الإطار من pz-modal — رسائل الحالة بس هنا */
+        #pw-msg { font-size: 0.78rem; min-height: 18px; margin: 2px 0 6px; text-align: center; }
+        #pw-msg.ok { color: #16a34a; }
+        #pw-msg.err { color: #dc2626; }
 
         /* ── شارة الإشعارات على الأفاتار + عدّاد داخل القائمة ── */
         #user-menu-btn { position: relative; }
@@ -580,6 +535,14 @@
 
         /* عناصر عامة داخل المودال */
         .acct-body-list { display: flex; flex-direction: column; gap: 8px; }
+        /* عناوين أقسام الجرس (رسائل / تنبيهات) + زر مسح الرسائل */
+        .acct-sec-title { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.5px;
+            text-transform: uppercase; color: #8b90ad; margin: 14px 2px 8px; }
+        .acct-sec-title:first-child { margin-top: 2px; }
+        .acct-clear-btn { margin-top: 8px; width: 100%; padding: 8px; border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+            color: #c7cce0; font-family: inherit; font-size: 0.78rem; cursor: pointer; transition: background .15s; }
+        .acct-clear-btn:hover { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.5); color: #fff; }
         .acct-row {
             display: flex; align-items: center; gap: 12px; padding: 10px 12px;
             background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
@@ -618,6 +581,14 @@
         .acct-msg.ok { color: #34d399; }
         .acct-msg.err { color: #ff8a8a; }
         .acct-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+        .acct-btn-outline, .acct-btn-primary {
+            padding: 9px 20px; border-radius: 20px; cursor: pointer; font-family: inherit;
+            font-size: 0.85rem; border: 1px solid transparent;
+        }
+        .acct-btn-outline { background: none; border-color: rgba(255,255,255,0.25); color: #cfd0e6; }
+        .acct-btn-outline:hover { background: rgba(255,255,255,0.08); }
+        .acct-btn-primary { background: #00d2ff; color: #00131a; font-weight: 600; }
+        .acct-btn-primary:hover { filter: brightness(1.08); }
 
         /* عن النظام + الاختصارات */
         .acct-kv { display: flex; justify-content: space-between; padding: 9px 2px;

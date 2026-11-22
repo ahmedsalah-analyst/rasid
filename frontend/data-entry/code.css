@@ -1,28 +1,6 @@
         :root {
-            /* ألوان P.ZONE Live Tech - مطابقة لصفحة Cost / Power BI */
-            --bg-body: #F4F5F7;
-            --bg-card: #ffffff;
-            --bg-header: #074237;
-            --text-main: #3A3A3A;
-            --text-muted: var(--pz-text-muted, #4b5563);
-            --border-color: var(--pz-border, #e2e8f0);
-
-            --primary-green: #074237;
-            --accent-orange: #EE7A00;
-            --accent-pink: #C11A5B;
-            --teal-card: #1F9E89;
-            --white: #ffffff;
-
-            --success-color: #10b981;
-            --warning-color: #f59e0b;
-            --danger-color: #ef4444;
-
-            --shadow-sm: var(--pz-shadow-sm);
-            --shadow-md: var(--pz-shadow-md);
+            /* الألوان المشتركة من tokens.css — هنا خاص بالصفحة بس */
             --shadow-lg: var(--pz-shadow-lg);
-
-            --scrollbar-bg: #f1f5f9;
-            --scrollbar-thumb: #cbd5e1;
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -33,14 +11,17 @@
             color: var(--text-main);
             height: 100vh;
             overflow: hidden;
+            display: flex;
+            flex-direction: column;   /* (سايدبار+محتوى) فوق + الفوتر شريط تحت في التدفّق */
         }
 
         /* ── Layout ── */
-        .layout { display: flex; height: 100vh; overflow: hidden; }
+        .layout { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 
         /* ── Sidebar ── */
         aside {
-            width: 255px;
+            width: var(--sidebar-w, 255px);
+            transition: width .22s cubic-bezier(.4,0,.2,1);
             height: 100vh;
             position: fixed;
             left: 0; top: 0;
@@ -55,8 +36,7 @@
         }
 
         .sidebar-body { flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding-top: 6px; }
-        .sidebar-body::-webkit-scrollbar { width: 4px; }
-        .sidebar-body::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 10px; }
+        /* اسكرول السايدبار موحّد من tokens */
 
         /* ── Sidebar Labels ── */
         .s-label {
@@ -67,44 +47,47 @@
             margin: 14px 4px 6px;
         }
 
-        /* ── Buttons ── */
-        .btn-open {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 12px 16px;
-            background: var(--primary-green);
-            border: none;
-            border-radius: 8px;
-            color: #fff;
-            font-family: 'Tajawal', sans-serif;
-            font-size: 0.88rem;
-            font-weight: 500;
-            cursor: pointer;
-            margin-bottom: 6px;
-            transition: background 0.2s, transform 0.2s;
-        }
-        .btn-open:hover { background: var(--teal-card); transform: translateY(-1px); }
+        /* ── Buttons ── (الهوية من pz-btn — هنا layout بس) */
+        .btn-open { width: 100%; gap: 10px; padding: 12px 16px; margin-bottom: 6px; }
 
-        .btn-outline {
+        /* منطقة السحب-والإفلات لرفع الإكسيل (زي GitHub) */
+        .ce-drop {
+            position: relative;
             width: 100%;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 16px;
-            background: transparent;
-            border: 1px solid var(--primary-green);
-            border-radius: 8px;
-            color: var(--primary-green);
-            font-family: 'Tajawal', sans-serif;
-            font-size: 0.84rem;
-            font-weight: 500;
-            cursor: pointer;
-            margin-bottom: 6px;
-            transition: background 0.2s, color 0.2s;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 8px; text-align: center;
+            padding: 24px 16px; margin-bottom: 8px;
+            border: 2px dashed var(--border-color);
+            border-radius: 10px;
+            background: color-mix(in srgb, var(--primary-green) 4%, transparent);
+            color: var(--text-muted);
+            font-family: 'Tajawal', sans-serif; font-size: 0.85rem;
+            cursor: pointer; user-select: none;
+            transition: border-color .15s, background .15s, color .15s;
         }
-        .btn-outline:hover { background: var(--primary-green); color: #fff; }
+        .ce-drop:hover, .ce-drop:focus-visible {
+            border-color: var(--primary-green); color: var(--text-main); outline: none;
+        }
+        .ce-drop.dragover {
+            border-color: var(--primary-green); color: var(--text-main);
+            background: color-mix(in srgb, var(--primary-green) 12%, transparent);
+        }
+        .ce-drop.has-file { border-style: solid; border-color: var(--primary-green); color: var(--text-main); }
+        .ce-drop.busy { opacity: .6; pointer-events: none; }
+        .ce-drop .ce-drop-ico { font-size: 34px; color: var(--primary-green); }
+        /* زر إزالة الملف (يظهر فقط لما يبقى فيه ملف) */
+        .ce-drop-clear {
+            position: absolute; top: 6px; right: 8px;
+            width: 24px; height: 24px; border-radius: 50%;
+            border: 1px solid var(--border-color); background: var(--bg-card, #fff);
+            color: var(--text-muted); font-size: 18px; line-height: 1; cursor: pointer;
+            display: none; align-items: center; justify-content: center; padding: 0;
+            transition: background .15s, color .15s, border-color .15s;
+        }
+        .ce-drop.has-file .ce-drop-clear { display: flex; }
+        .ce-drop-clear:hover { background: var(--danger-color, #e74c3c); color: #fff; border-color: transparent; }
+
+        .btn-outline { width: 100%; gap: 10px; padding: 10px 16px; margin-bottom: 6px; }
 
         select {
             width: 100%;
@@ -126,44 +109,38 @@
 
         .action-row { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
 
-        .btn-action {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px 13px;
-            border: none;
-            border-radius: 8px;
-            color: #fff;
-            font-family: 'Tajawal', sans-serif;
-            font-size: 0.82rem;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background 0.2s, transform 0.2s;
-        }
-        .btn-action:hover { transform: translateY(-1px); }
-        .btn-insert { background: var(--primary-green); }
-        .btn-insert:hover { background: var(--teal-card); }
-        .btn-update { background: var(--primary-green); }
-        .btn-update:hover { background: var(--teal-card); }
-        .btn-delete { background: var(--danger-color); }
-        .btn-delete:hover { background: #c53030; }
+        .btn-action { flex: 1; gap: 8px; padding: 10px 13px; }
 
         /* ── Main ── */
         main {
-            margin-left: 255px;
+            margin-left: var(--sidebar-w, 255px);
+            transition: margin-left .22s cubic-bezier(.4,0,.2,1);
             flex: 1;
-            padding: 30px 44px 78px;   /* مساحة تحت لفوتر محرّر البيانات الثابت */
-            height: 100vh;
+            padding: 30px 44px 14px;   /* فراغ بسيط بين الكارت والفوتر اللي تحته */
+            height: 100%;
             overflow: hidden;
             display: flex;
             flex-direction: column;
         }
 
         /* ── Sidebar Header (عنوان الصفحة فوق زر Open Excel) ── */
-        .sidebar-header { margin-bottom: 16px; }
+        .sidebar-header { margin-bottom: 16px; display: flex; align-items: flex-start; gap: 8px; }
+        .sidebar-header .sh-tt { flex: 1; min-width: 0; }
         .sidebar-header h2 { font-size: 1.15rem; font-weight: 800; color: var(--primary-green); letter-spacing: 0.2px; }
         .sidebar-header p  { font-size: 0.68rem; color: var(--text-muted); margin-top: 3px; line-height: 1.4; }
+        /* زر توسيع/تضييق السايدبار (عادي ↔ واسع) */
+        body.sidebar-wide { --sidebar-w: 420px; }
+        .sidebar-widen {
+            width: 32px; height: 32px; flex: none; border-radius: 9px;
+            border: 1px solid var(--border-color); background: var(--bg-card);
+            color: var(--primary-green); cursor: pointer; display: grid; place-items: center;
+            transition: .15s;
+        }
+        .sidebar-widen:hover { background: color-mix(in srgb, var(--primary-green) 10%, transparent);
+            border-color: var(--primary-green); }
+        .sidebar-widen .material-symbols-outlined { font-size: 1.2rem; }
+        body.sidebar-wide .sidebar-widen .material-symbols-outlined { transform: scaleX(-1); }
+        @media (max-width: 768px) { .sidebar-widen { display: none; } }
 
         /* ── Stat Cards ── */
         .stat-grid {
@@ -173,17 +150,7 @@
             margin-bottom: 28px;
             flex-shrink: 0;
         }
-        .stat-card {
-            padding: 22px 18px;
-            border-radius: 14px;
-            border-left: 3px solid;
-            background: var(--bg-card);
-            box-shadow: var(--shadow-sm);
-            transition: box-shadow 0.3s;
-        }
-        .stat-card:hover { box-shadow: var(--shadow-md); }
-        .stat-card .sc-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 3px; color: var(--text-muted); margin-bottom: 8px; }
-        .stat-card h3 { font-size: 2.6rem; font-weight: 700; color: var(--text-main); }
+        /* شكل الكروت موحّد من pz-kpi — سبنا الشبكة (.stat-grid) بس */
         .stat-card .sc-foot { display: flex; align-items: center; gap: 6px; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; margin-top: 10px; opacity: 0.75; }
 
         /* ── Console ── */
@@ -232,6 +199,9 @@
         /* ── تعديل الجدول المباشر ── */
         #ce-tableedit { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         #ce-tableedit.hidden { display: none; }
+        #ce-reference.hidden { display: none; }
+        #ce-reference { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        #ce-ref-scroll { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-card); }
         .te-table input.te-cell {
             width: 100%; min-width: 90px; padding: 4px 6px; font-size: .82rem;
             border: 1px solid var(--border-color); border-radius: 5px;
@@ -246,7 +216,8 @@
         .te-table .te-del:hover { background: rgba(239,68,68,.15); }
         /* شريط بحث تعديل الجدول */
         .te-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
-        .te-search input, .te-search select {
+        /* te-q من pz-search؛ هنا حقول التاريخ بس */
+        .te-search input[type="date"] {
             padding: 7px 10px; border: 1px solid var(--border-color); border-radius: 8px;
             background: var(--bg-body); color: var(--text-main); font-family: 'Tajawal', sans-serif; font-size: .82rem;
         }
@@ -263,79 +234,71 @@
         .te-th:hover { color: var(--primary-green); }
         /* الكروت الإحصائية تختفي في وضع تعديل الجدول */
         .stat-grid.hidden { display: none; }
-        /* زر الصفحات ثابت تحت-يمين على نفس محور زر الفوتر */
-        .ce-pager-fixed {
-            position: fixed; bottom: 16px; right: 24px; left: auto; z-index: 45;
-            direction: ltr;   /* ترتيب ثابت: ‹ التالي شمال · 1/13 · › السابق يمين */
-            display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px;
-            padding: 5px 7px; border-radius: 999px;
-            background: var(--bg-card); border: 1px solid var(--border-color);
-            box-shadow: 0 6px 20px rgba(0,0,0,.18);
-        }
-        .ce-pager-fixed .pg-btn {
-            display: inline-flex; align-items: center; justify-content: center;
-            width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
-            border: none; background: transparent; color: var(--primary-green);
-            transition: background .15s;
-        }
-        .ce-pager-fixed .pg-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--primary-green) 14%, transparent); }
-        .ce-pager-fixed .pg-btn:disabled { color: var(--text-muted); opacity: .4; cursor: not-allowed; }
-        .ce-pager-fixed .pg-btn .material-symbols-outlined { font-size: 1.35rem; }
-        .ce-pager-fixed .pg-info {
-            min-width: 62px; text-align: center; white-space: nowrap;
-            font-weight: 700; font-size: .84rem; color: var(--text-main);
-            font-variant-numeric: tabular-nums; padding: 0 6px;
-        }
+        /* البيجرز اتنقلت للفوتر السياقي #ce-footer (styling تحت) */
 
         /* ── ربط الأعمدة ── */
         #ce-mapping { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         #ce-mapping.hidden { display: none; }
         .map-note { margin: 0 0 12px; color: #ef4444; }
         .map-head {
-            display: flex; align-items: center; gap: 12px; padding: 10px 4px; margin-bottom: 4px;
+            display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 10px 4px; margin-bottom: 4px;
             position: sticky; top: 0; z-index: 2; background: var(--bg-card);
             border-bottom: 2px solid var(--primary-green);
         }
         .map-head .map-ex, .map-head .map-sel-h {
-            flex: 1; font-weight: 700; font-size: .8rem; color: var(--primary-green);
+            min-width: 0; font-weight: 700; font-size: .8rem; color: var(--primary-green);
             display: flex; align-items: center; gap: 6px; text-transform: none;
         }
         .map-head .material-symbols-outlined { font-size: 1.05rem; }
-        .map-row { display: flex; align-items: center; gap: 12px; padding: 7px 4px; border-bottom: 1px solid var(--border-color); }
-        .map-ex { flex: 1; font-weight: 600; font-size: .85rem; word-break: break-word; }
-        .map-arrow { color: var(--text-muted); font-size: 1.1rem; width: 24px; text-align: center; flex-shrink: 0; }
-        .map-sel { flex: 1; padding: 6px 10px; border: 1px solid var(--border-color); border-radius: 6px;
+        /* grid بدل flex: عمود <select> كان بيكسر flex-grow ويصفّر عرض عمود الاسم */
+        .map-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 7px 4px; border-bottom: 1px solid var(--border-color); }
+        .map-ex { min-width: 0; font-weight: 600; font-size: .85rem; overflow-wrap: anywhere; }
+        .map-arrow { color: var(--text-muted); font-size: 1.1rem; width: 24px; text-align: center; }
+        .map-sel { min-width: 0; width: 100%; padding: 6px 10px; border: 1px solid var(--border-color); border-radius: 6px;
                    background: var(--bg-body); color: var(--text-main); font-family: 'Tajawal', sans-serif; font-size: .82rem; }
         .map-row.map-skip { opacity: .55; }
         .map-row.map-skip .map-sel { border-style: dashed; }
-        /* الفوتر بزرّين */
-        .ce-editor-footer { gap: 10px; }
+        /* ── الكارت المفتوح/النشِط: شريط أخضر + ظل أقوى ── */
+        .ce-card.open::before, .ce-card.is-active::before { background: var(--primary-green); }
+        .ce-card.open, .ce-card.is-active {
+            border-color: transparent;
+            box-shadow: 0 6px 22px rgba(7,66,55,.16);
+        }
+        .ce-card.is-active > .ce-card-head .ce-card-title { color: var(--primary-green); }
 
-        /* ── الكارت النشِط: اللي لوحته ظاهرة دلوقتي ── */
-        .ce-card.is-active {
-            border-color: var(--primary-green);
-            box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-green) 30%, transparent);
+        /* ── الفوتر السياقي الموحّد: بار أخضر داكن صلب (هوية cost/customer/crm) ── */
+        #ce-footer {
+            position: relative; z-index: 60; flex: none; direction: ltr;   /* شريط في التدفّق تحت — مستحيل يتقص، وعرض الشاشة كامل فوق السايدبار */
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            min-height: 58px; padding: 9px 20px 11px; white-space: nowrap;
+            background: linear-gradient(135deg, var(--primary-green) 0%, var(--primary-green2) 50%, var(--primary-green) 100%);
+            box-shadow: 0 -6px 20px rgba(7,66,55,.35); border-top: 2px solid rgba(255,255,255,.1);
         }
-        .ce-card.is-active > .ce-card-head { color: var(--primary-green); }
-
-        /* ── فوتر محرّر البيانات الثابت (زي فوتر تقرير التكاليف) ── */
-        .ce-editor-footer {
-            position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-            display: flex; justify-content: center; padding: 12px;
-            pointer-events: none;   /* الشريط نفسه شفّاف؛ الزر بس اللي بيتنقر */
+        .ce-foot-grp { display: flex; align-items: center; gap: 10px; }
+        /* الأزرار جوّه البار — on-dark موحّد */
+        #ce-footer button {
+            display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+            padding: 8px 16px; border-radius: 20px; white-space: nowrap;
+            background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); color: #fff;
+            font-family: 'Tajawal', sans-serif; font-weight: 700; font-size: 13px;
+            transition: background .18s, border-color .18s, transform .18s;
         }
-        .ce-editor-footer button {
-            pointer-events: auto;
-            display: inline-flex; align-items: center; gap: 8px;
-            padding: 10px 22px; border-radius: 999px; cursor: pointer;
-            background: var(--primary-green); color: #fff; border: none;
-            font-family: 'Tajawal', sans-serif; font-weight: 700; font-size: 0.86rem;
-            box-shadow: 0 6px 20px rgba(0,0,0,.22);
-            transition: transform .15s, background .15s;
+        #ce-footer button:hover:not(:disabled) { background: rgba(255,255,255,.22); border-color: var(--accent-orange, #EE7A00); transform: translateY(-2px); }
+        #ce-footer button:disabled { opacity: .45; cursor: not-allowed; }
+        /* أزرار البيجر الدائرية */
+        #ce-footer .pg-btn { width: 36px; height: 36px; padding: 0; border-radius: 50%; justify-content: center; gap: 0; }
+        #ce-footer .pg-btn .material-symbols-outlined { font-size: 1.3rem; }
+        /* معلومات البيجر + العدّاد */
+        #ce-footer .pg-info, #ce-footer #ce-page-info, #ce-footer .ce-foot-count {
+            color: #fff; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums;
+            min-width: 62px; text-align: center; white-space: nowrap;
         }
-        .ce-editor-footer button:hover { transform: translateY(-2px); background: var(--teal-card); }
-        #ce-mapping-fab { background: #2980B9 !important; }   /* ربط الأعمدة = أزرق يميّزه */
-        #ce-mapping-fab:hover { background: #2471a3 !important; }
+        #ce-footer #ce-row-actions { flex-direction: row; align-items: center; margin-top: 0; }
+        #ce-footer #ce-row-status { color: rgba(255,255,255,.85); font-size: 12px; margin: 0; white-space: nowrap; }
+        /* أزرار مميّزة */
+        #ce-footer #ce-editor-save, #ce-footer #ce-row-save { background: var(--accent-orange, #EE7A00); border-color: transparent; }
+        #ce-footer #ce-mapping-fab, #ce-footer #ce-rev-dl-all { background: #2980B9; border-color: transparent; }   /* أزرق يميّزه */
+        #ce-rev-dl-all:hover { background: #2471a3 !important; }
         @media (max-width: 760px) { .ce-empty-box { flex: none; min-height: 320px; } }
         .console-inner {
             font-family: 'Courier New', monospace;
@@ -346,8 +309,7 @@
             position: relative;
             z-index: 1;
         }
-        .console-inner::-webkit-scrollbar { width: 4px; }
-        .console-inner::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 10px; }
+        /* اسكرول الكونسول موحّد من tokens */
 
         .log-line { display: flex; gap: 16px; margin-bottom: 4px; }
         .log-time  { opacity: 0.45; user-select: none; white-space: nowrap; color: var(--text-muted); }
@@ -383,36 +345,7 @@
             .stat-grid { grid-template-columns: repeat(2, 1fr); }
         }
 
-        /* ── إشعارات (فوق يمين) ── */
-        .notif-container {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            z-index: 1000;
-            pointer-events: none;
-        }
-        .notif {
-            min-width: 240px;
-            max-width: 360px;
-            padding: 14px 20px;
-            border-radius: 10px;
-            font-size: 0.9rem;
-            font-weight: 500;
-            color: var(--text-main);
-            background: var(--bg-card);
-            border-left: 4px solid transparent;
-            box-shadow: var(--shadow-lg);
-            opacity: 0;
-            transform: translateX(120%);
-            transition: opacity 0.3s ease, transform 0.3s ease;
-        }
-        .notif.show { opacity: 1; transform: translateX(0); }
-        .notif-info { border-left-color: #0369a1; }
-        .notif-error { border-left-color: var(--danger-color); }
-        .notif-ok { border-left-color: var(--success-color); }
+        /* ── إشعارات (التوست) موحّدة في pz-toast ── */
 
         button:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -443,44 +376,7 @@
         }
         #ce-lang-btn:hover, #helpToggleBtn:hover, #ce-theme-btn:hover { background: var(--primary-green); color: #fff; }
 
-        /* ═══════════ لوحة التعليمات ═══════════ */
-        #helpPanel {
-            position: fixed;
-            top: 68px;
-            right: 16px;
-            z-index: 1500;
-            width: 340px;
-            max-width: calc(100vw - 32px);
-            background: var(--bg-card);
-            color: var(--text-main);
-            border: 1px solid var(--border-color);
-            border-radius: 14px;
-            box-shadow: var(--shadow-lg);
-            overflow: hidden;
-        }
-        #helpPanel.hidden { display: none; }
-        #helpPanel .help-panel-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 12px 16px;
-            background: var(--primary-green);
-            color: #fff;
-        }
-        #helpPanel .help-panel-header h3 { font-size: 0.95rem; font-weight: 800; }
-        #helpPanel .help-close-btn {
-            background: none; border: none; color: #fff;
-            font-size: 1.3rem; line-height: 1; cursor: pointer;
-        }
-        #helpPanel ul { list-style: none; padding: 12px 16px; margin: 0; }
-        #helpPanel li {
-            font-size: 0.82rem;
-            line-height: 1.6;
-            color: var(--text-main);
-            padding: 7px 0;
-            border-bottom: 1px dashed var(--border-color);
-        }
-        #helpPanel li:last-child { border-bottom: none; }
+        /* لوحة التعليمات: القشرة من pz-help */
 
         /* ═══════════ موبايل/تابلت: نوقف تخطيط العمودين ونخلّي كل حاجة تحت بعض ═══════════ */
         /* السبب: الـ sidebar كان position:fixed والـ main margin-left:255px، فعلى الموبايل
@@ -509,9 +405,6 @@
             }
             /* الكونسول كان بيملى المساحة المتبقية بالـ flex — على الموبايل نديله ارتفاع ثابت */
             .console-box { flex: none; min-height: 320px; }
-            /* الإشعارات تاخد عرض الشاشة كامل تقريبًا بدل ما تطلع برّه */
-            .notif-container { top: 12px; right: 12px; left: 12px; }
-            .notif { min-width: 0; max-width: none; }
         }
 
         /* شاشات صغيرة جدًا: الكروت واحدة جنب واحدة بمسافات أقل */
@@ -522,15 +415,6 @@
         }
 
         /* ═══════════════ الوضع الداكن ═══════════════ */
-        :root[data-theme="dark"] {
-            --bg-body: #0f141e;
-            --bg-card: #1b2331;
-            --text-main: #e8eaf0;
-            --text-muted: #9aa6ba;
-            --border-color: #2c3648;
-            --scrollbar-bg: #161d29;
-            --scrollbar-thumb: #3a465c;
-        }
         :root[data-theme="dark"] #ce-lang-btn,
         :root[data-theme="dark"] #helpToggleBtn,
         :root[data-theme="dark"] #ce-theme-btn { color: #cfe9e0; }
@@ -538,7 +422,6 @@
         :root[data-theme="dark"] .console-header h4 { color: #34d399; }
         :root[data-theme="dark"] .btn-outline { color: #cfe9e0; border-color: #2f6f5f; }
         :root[data-theme="dark"] select option { background: #1b2331; color: #e8eaf0; }
-        :root[data-theme="dark"] #helpPanel .help-panel-header { background: #063a30; }
 
         /* ── محرّر البيانات inline ── */
         #ce-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -576,28 +459,63 @@
         #ce-row-status.ok { color: #10b981; } #ce-row-status.err { color: #ef4444; }
 
         /* ── أقسام السايدبار القابلة للطي ── */
+        /* ── تصميم ب: كارت بأيقونة متدرّجة + شريط جانبي + عنوان/وصف ── */
         .ce-card {
-            border: 1px solid var(--border-color); border-radius: 12px;
-            margin-bottom: 10px; background: var(--bg-card); overflow: hidden;
+            position: relative;
+            border: 1px solid var(--border-color); border-radius: 14px;
+            margin-bottom: 8px; background: var(--bg-card); overflow: hidden;
+            box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 14px rgba(16,24,40,.06);
+            transition: box-shadow .18s ease, border-color .18s ease, transform .05s ease;
             flex-shrink: 0;   /* ما يتضغطش في الـ flex column فيتقص المحتوى — السايدبار يعمل scroll بدلها */
         }
-        .ce-card-head {
-            width: 100%; display: flex; align-items: center; gap: 10px;
-            padding: 12px 14px; background: none; border: none; cursor: pointer;
-            font-family: 'Tajawal', sans-serif; font-size: 0.9rem; font-weight: 800;
-            color: var(--text-main);
+        .ce-card::before {   /* الشريط الجانبي */
+            content: ""; position: absolute; inset-inline-start: 0; top: 0; bottom: 0;
+            width: 3px; background: transparent; transition: background .18s ease;
         }
-        .ce-card-head:hover { background: var(--bg-body); }
-        .ce-card-ico { color: var(--primary-green); font-size: 1.15rem; }
-        :root[data-theme="dark"] .ce-card-ico { color: #34d399; }
-        .ce-card-title { flex: 1; text-align: start; }
-        .ce-card-chev { margin-inline-start: auto; opacity: 0.6; font-size: 1.15rem; transition: transform 0.2s ease; }
+        .ce-card:hover { transform: translateY(-1px); border-color: #cdd6e2; }
+        :root[data-theme="dark"] .ce-card:hover { border-color: #3a465c; }
+        .ce-card-head {
+            width: 100%; display: flex; align-items: center; gap: 12px;
+            padding: 12px 14px; background: none; border: none; cursor: pointer;
+            font-family: 'Tajawal', sans-serif; text-align: start; color: var(--text-main);
+        }
+        .ce-card-ico {
+            width: 38px; height: 38px; border-radius: 11px; flex: none;
+            display: grid; place-items: center; font-size: 1.2rem; color: #fff;
+            background: linear-gradient(145deg, #0b5c4c, var(--primary-green));
+            box-shadow: 0 3px 8px rgba(7,66,55,.28);
+        }
+        .ce-card-tt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .ce-card-title { font-size: 0.9rem; font-weight: 800; line-height: 1.2;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ce-card-sub { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ce-card-chev { margin-inline-start: auto; opacity: 0.45; font-size: 1.15rem;
+            transition: transform 0.2s ease; color: var(--text-muted); }
         .ce-card.open > .ce-card-head .ce-card-chev { transform: rotate(180deg); }
         .ce-card-body { padding: 4px 14px 14px; }
         .ce-card:not(.open) > .ce-card-body { display: none; }
         .s-step { font-size: 0.72rem; font-weight: 800; color: var(--primary-green); margin: 6px 0 6px; letter-spacing: .2px; }
         :root[data-theme="dark"] .s-step { color: #34d399; }
         .ce-sep { height: 1px; background: var(--border-color); margin: 12px 0; }
+
+        /* كارت سجل عملياتي / التراجع */
+        /* سجل عملياتي — جدول في اللوحة اليمنى */
+        #ce-uo-view { padding: 4px; }
+        #ce-uo-view.hidden { display: none; }
+        .ce-uo-list { margin-top: 4px; }
+        /* الشكل العام من pz-table — سبنا الخاص بالسجل بس */
+        .uo-table td.num { text-align: center; font-variant-numeric: tabular-nums; }
+        .uo-table td.uo-meta { color: var(--text-muted); font-size: 0.76rem; white-space: nowrap; }
+        .uo-table td.uo-st { text-align: center; color: var(--success-color, #34a853); }
+        .uo-table td.uo-ic-td { width: 30px; }
+        .uo-table .uo-ic { font-size: 19px; color: var(--primary-green); }
+        .uo-table .uo-op { font-weight: 700; }
+        .uo-table tr.uo-top td { background: color-mix(in srgb, var(--primary-green) 7%, transparent); }
+        .uo-table .uo-badge { background: var(--primary-green); color: #fff; font-size: 0.64rem;
+            font-weight: 700; border-radius: 999px; padding: 2px 8px; margin-inline-start: 6px; }
+        /* مجموعة أزرار التحميل في شريط المعاينة */
+        .te-dl-group { display: inline-flex; gap: 6px; margin-inline-start: 8px; }
         .ce-hint { font-size: 0.72rem; color: var(--text-muted); margin: 0 0 8px; }
         .btn-action:disabled, .btn-outline:disabled { opacity: 0.45; cursor: not-allowed; }
         /* العمليات صف أفقي مضغوط عشان تبان من غير scroll */
@@ -619,9 +537,9 @@
         .rev-tab:hover { color: var(--text-main); }
         .rev-tab.active { background: var(--primary-green); color: #fff; border-color: transparent; }
         #ce-rev-scroll { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-card); }
-        .rev-table { border-collapse: separate; border-spacing: 0; white-space: nowrap; font-size: 0.8rem; width: max-content; min-width: 100%; }
-        .rev-table th { position: sticky; top: 0; background: var(--primary-green); color: #fff; padding: 9px 10px; text-align: start; font-weight: 700; }
-        .rev-table td { padding: 7px 10px; border-bottom: 1px solid var(--border-color); border-inline-start: 1px solid var(--border-color); }
+        /* اللاياوت الخاص بجدول المراجعة (scroll أفقي + فواصل أعمدة) — الشكل من pz-table */
+        .rev-table { white-space: nowrap; width: max-content; min-width: 100%; }
+        .rev-table td { border-inline-start: 1px solid var(--border-color); }
         .rev-empty { text-align: center; color: var(--text-muted); padding: 26px; font-size: 0.85rem; }
         .rev-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border-color); font-size: 0.83rem; }
         .rev-row .rr-main { flex: 1; }
@@ -658,8 +576,7 @@
         }
         #ce-editor-save { display: inline-flex; align-items: center; gap: 6px; }
         .editor-status { font-size: 0.8rem; color: var(--text-muted); }
-        .editor-pager { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
-        .editor-pager button { padding: 4px 12px; }
+        .editor-pager { display: flex; align-items: center; gap: 8px; }
         #ce-page-info { font-size: 0.82rem; color: var(--text-muted); min-width: 90px; text-align: center; }
         .editor-warn {
             background: rgba(238,122,0,.1); border: 1px solid rgba(238,122,0,.35); color: #b45309;
@@ -693,3 +610,5 @@
         td.cell-err .cell-input { color: #dc2626; font-weight: 600; }
         td.cell-dirty { box-shadow: inset 0 0 0 2px #f5b301; }
         #ce-grid tbody tr:hover td:not(.rownum) { background: rgba(47,155,224,.06); }
+        /* سلة المحذوفات: شريط زر «استرجاع المحدد» */
+        .rev-trash-bar { display: flex; justify-content: flex-end; margin-bottom: 10px; }

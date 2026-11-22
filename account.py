@@ -21,9 +21,6 @@ from core import limiter, logger, is_logged_in
 
 bp_account = Blueprint("account", __name__)
 
-# إيميل الدعم الفني — عدّله لإيميل قسم الـ IT الحقيقي
-IT_SUPPORT_EMAIL = os.environ.get("IT_SUPPORT_EMAIL", "ahmedsalahfarah733@gmail.com")
-
 
 # ════════════════════════════════════════
 #   أدوات الجلسات (تُستدعى من auth.login)
@@ -165,7 +162,7 @@ def my_activity():
         items = [{
             "operation": r[0], "table": r[1], "rows": r[2],
             "status": r[3] or "ok",
-            "at": r[4].isoformat(sep=" ", timespec="minutes") if r[4] else None,
+            "at": core.fmt_dt(r[4]),
             "ip": r[5],
         } for r in rows]
         return jsonify({"success": True, "items": items, "total": int(total),
@@ -204,7 +201,7 @@ def notifications():
                 items.append({
                     "type": "error", "icon": "fa-triangle-exclamation",
                     "text": f"فشل {f[0]} على «{f[1]}»",
-                    "at": f[2].isoformat(sep=" ", timespec="minutes") if f[2] else None,
+                    "at": core.fmt_dt(f[2]),
                 })
     except Exception as e:
         logger.warning("notifications db error: %s", e)
@@ -243,8 +240,8 @@ def sessions_list():
             ), {"uid": uid}).fetchall()
         items = [{
             "device": _agent_label(r[2]), "ip": r[1],
-            "created": r[3].isoformat(sep=" ", timespec="minutes") if r[3] else None,
-            "last_seen": r[4].isoformat(sep=" ", timespec="minutes") if r[4] else None,
+            "created": core.fmt_dt(r[3]),
+            "last_seen": core.fmt_dt(r[4]),
             "current": (r[0] == cur_sid),
         } for r in rows]
         return jsonify({"success": True, "items": items}), 200
@@ -334,11 +331,7 @@ def profile_update():
         if engine is None:
             return jsonify({"success": False, "message": "لا يوجد اتصال بقاعدة البيانات"}), 503
         with engine.begin() as conn:
-            try:
-                conn.execute(text("SET @app_user = :u, @app_user_id = :uid, @app_ip = :ip, @app_batch = NULL"),
-                             {"u": session.get("username"), "uid": uid, "ip": ip})
-            except Exception:
-                pass
+            core.set_audit_actor(conn, session.get("username"), uid, ip)
             conn.execute(text(
                 "UPDATE app_users SET Name = :n, email = :e, phone = :p WHERE user_id = :id"
             ), {"n": name, "e": email or None, "p": phone or None, "id": uid})
@@ -360,14 +353,14 @@ def about():
     build_date = None
     try:
         mtime = os.path.getmtime(os.path.join(core.BASE_DIR, "core.py"))
-        build_date = datetime.datetime.fromtimestamp(mtime).strftime("%Y-%m-%d")
+        build_date = core.fmt_date(datetime.datetime.fromtimestamp(mtime))
     except Exception:
         pass
     return jsonify({
         "success": True,
         "version": core.APP_VERSION,
         "build_date": build_date,
-        "server_time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "support_email": IT_SUPPORT_EMAIL,
+        "server_time": core.fmt_dt(datetime.datetime.now()),
+        "support_email": core.IT_SUPPORT_EMAIL,
         "idle_minutes": 30,
     }), 200

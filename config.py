@@ -1,5 +1,5 @@
 """
-Rasid - إعدادات الاتصال بقاعدة البيانات (MySQL)
+P Zone - إعدادات الاتصال بقاعدة البيانات (MySQL)
 ==================================================
 """
 import json
@@ -24,7 +24,9 @@ logger = logging.getLogger(__name__)
 # ── إعدادات الاتصال: بتتقرا من نفس db_config.json اللي بيستخدمه db_conn.py
 #    (مشروع الـ uploader) — مصدر واحد بس لبيانات الاتصال، عشان محدش يضطر
 #    يكتبها مرتين في مكانين مختلفين ويحصل تعارض بينهم ──
-_CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "db_config.json")
+_CONFIG_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "excel_sqlserver-uploader", "db_config.json"
+)
 
 def _load_db_config() -> dict:
     try:
@@ -39,7 +41,7 @@ def _load_db_config() -> dict:
 # بدل ما نكرّر منطق قراءة (متغيرات البيئة + الملف) هنا وفي db_conn.py، بنعيد استخدام
 # قيم db_conn مباشرةً (هو بيقرا نفس الـ env vars + نفس db_config.json). لو db_conn مش
 # متاح لأي سبب، بنرجع للقراءة المحلية كـ fallback.
-_UPLOADER_DIR = os.path.dirname(os.path.abspath(__file__))
+_UPLOADER_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "excel_sqlserver-uploader"))
 if _UPLOADER_DIR not in sys.path:
     sys.path.insert(0, _UPLOADER_DIR)
 try:
@@ -52,8 +54,8 @@ try:
 except Exception as _e:  # fallback: قراءة محلية لو db_conn مش متاح
     logger.warning("config: could not reuse db_conn config (%s) — reading locally", _e)
     _cfg = _load_db_config()
-    DEFAULT_SERVER_NAME   = os.environ.get("PZ_DB_SERVER")   or _cfg.get("server",   "localhost")
-    DEFAULT_DATABASE_NAME = os.environ.get("PZ_DB_DATABASE") or _cfg.get("database", "your_database")
+    DEFAULT_SERVER_NAME   = os.environ.get("PZ_DB_SERVER")   or _cfg.get("server",   "pzsql")
+    DEFAULT_DATABASE_NAME = os.environ.get("PZ_DB_DATABASE") or _cfg.get("database", "project_costing")
     DEFAULT_PORT          = int(os.environ.get("PZ_DB_PORT") or _cfg.get("port") or 3306)
     DEFAULT_USERNAME      = os.environ.get("PZ_DB_USERNAME") or _cfg.get("username", "")
     DEFAULT_PASSWORD      = os.environ.get("PZ_DB_PASSWORD") or _cfg.get("password", "")
@@ -158,7 +160,7 @@ def verify_user(Username: str, plain_password: str, ip: str = None) -> dict:
                 ), {"ip": ip, "id": row[0]})
                 return {"status": "ok", "user_id": row[0], "name": row[2],
                         "permissions": row[3], "allowed_tables": row[4],
-                        "last_login": prev_login.isoformat(sep=" ", timespec="minutes") if prev_login else None,
+                        "last_login": prev_login.strftime("%d/%m/%Y %H:%M") if prev_login else None,
                         "last_login_ip": prev_login_ip,
                         "idle_exempt": bool(row[10]) if len(row) > 10 else False}
 

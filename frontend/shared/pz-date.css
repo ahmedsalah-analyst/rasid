@@ -1,0 +1,26 @@
+/* pz-date.css — شكل موحّد لخانة التاريخ (input[type=date] بكلاس .pz-date).
+   بياخد نفس توكنات التصميم (ثيم داكن/فاتح) + RTL. */
+.pz-date{
+  font-family:'Tajawal',system-ui,sans-serif;font-size:13px;font-weight:600;
+  padding:7px 10px;border-radius:8px;
+  border:1px solid var(--border-color);background:var(--bg-card);color:var(--text-main);
+  min-height:34px;box-sizing:border-box;
+  direction:ltr;text-align:right;   /* الأرقام LTR بس محاذاة يمين مع الواجهة العربية */
+}
+.pz-date:focus{outline:none;border-color:var(--primary-green);box-shadow:0 0 0 2px rgba(7,66,55,.15)}
+.pz-date::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.7}
+.pz-date::-webkit-calendar-picker-indicator:hover{opacity:1}
+/* في الثيم الداكن أيقونة التقويم بتبقى غامقة — نعكسها عشان تبان */
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .pz-date::-webkit-calendar-picker-indicator{filter:invert(1) opacity(.75)}}
+:root[data-theme="dark"] .pz-date::-webkit-calendar-picker-indicator{filter:invert(1) opacity(.75)}
+:root[data-theme="light"] .pz-date::-webkit-calendar-picker-indicator{filter:none}
+
+/* نسخة داكنة فوق الهيدر الأخضر (فلاتر التاريخ في الهيدر) */
+.pz-date.on-dark{
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;
+}
+.pz-date.on-dark:focus{border-color:var(--accent-orange);background:rgba(255,255,255,.16)}
+.pz-date.on-dark::-webkit-calendar-picker-indicator{filter:invert(1) opacity(.8)}
+
+/* نسخة صغيرة داخل خلايا تعديل الجدول */
+.pz-date.sm{padding:4px 6px;min-height:28px;font-size:12px;border-radius:6px}

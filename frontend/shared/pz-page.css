@@ -1,0 +1,15 @@
+/* ===== pz-page : قشرة صفحة تقرير موحّدة =====
+   الاستخدام: <body class="pz-page"> — الصفحة عمود (هيدر ثابت + .main يسكرول جوّه + فوتر)،
+   الصفحة نفسها مفيهاش scroll. الصفحة تضيف padding/تفاصيلها على .main فوق ده. */
+html, body { height: 100%; }
+body.pz-page {
+  margin: 0;
+  background: var(--bg-body);
+  color: var(--text-main);
+  font-family: 'Tajawal', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+body.pz-page .main { flex: 1; min-height: 0; overflow: hidden; }

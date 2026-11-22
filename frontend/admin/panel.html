@@ -1,20 +1,16 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+{% extends "_partials/_base.html" %}
+{% block head %}
     <title>User Management</title>
     <meta name="robots" content="noindex, nofollow" />
+    {{ js("csrf") }}
 
-    <link href="/vendor/fonts/tajawal.css" rel="stylesheet" />
-    <link rel="stylesheet" href="/vendor/fontawesome/all.min.css" />
-    <link rel="stylesheet" href="/shared/tokens.css" />
-    <link rel="stylesheet" href="/admin/panel.css" />
-    <script src="/shared/theme.js"></script>
-</head>
-<body>
+    {{ css("/vendor/fonts/tajawal.css", "/vendor/fontawesome/all.min.css", "tokens", "/admin/panel.css") }}
+    {{ js("theme") }}
+    {{ css("pz-select", "pz-table", "pz-btn", "pz-kpi", "pz-modal", "pz-toast", "pz-header", "pz-search") }}
+    {{ jsd("pz-table", "pz-select") }}
+{% endblock %}
+{% block body %}
 
-    <div class="notif-container" id="notif-container"></div>
 
     <!-- ══ بوابة الدخول ══ -->
     <div id="login-gate">
@@ -33,12 +29,12 @@
 
     <!-- ══ لوحة الإدارة ══ -->
     <div id="panel">
-        <div class="topbar">
+        <div class="topbar pz-header">
             <h1><i class="fa-solid fa-user-shield"></i> <span data-i18n="usersTitle">إدارة المستخدمين</span></h1>
-            <div class="topbar-actions">
-                <button class="btn-logout" id="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> <span data-i18n="logout">خروج</span></button>
-                <button class="admin-lang-btn" id="admin-theme-btn" title="الوضع الفاتح/الداكن" style="font-size:1rem;">🌙</button>
-                <button class="admin-lang-btn" title="العربية / English"><i class="fa-solid fa-globe"></i></button>
+            <div class="topbar-actions pz-header-actions">
+                <button class="pz-btn sm on-dark" id="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> <span data-i18n="logout">خروج</span></button>
+                <button class="admin-lang-btn" id="admin-theme-btn" title="مظهر الموقع" style="font-size:1rem;"><i class="fa-solid fa-palette"></i></button>
+                <button class="admin-lang-btn" id="admin-lang-btn" title="العربية / English"><i class="fa-solid fa-globe"></i></button>
             </div>
         </div>
 
@@ -80,7 +76,7 @@
                     </label>
                 </div>
                 <br />
-                <button class="btn-primary" id="add-user-btn" style="width:auto; padding:10px 28px;">
+                <button class="pz-btn" id="add-user-btn" style="width:auto; padding:10px 28px;">
                     <i class="fa-solid fa-user-plus"></i> <span data-i18n="addBtn">إضافة</span>
                 </button>
             </div>
@@ -88,14 +84,14 @@
             <div class="card collapsible">
                 <h2 data-icon="fa-users" data-i18n="currentUsers">المستخدمين الحاليين</h2>
                 <div class="table-scroll">
-                    <table id="users-table">
+                    <table id="users-table" class="pz-table pz-zebra" data-sortable data-search data-checkbox data-colfilter>
                         <thead>
                             <tr>
-                                <th data-i18n="lblUsername">Username</th>
-                                <th data-i18n="lblName">Name</th>
-                                <th data-i18n="lblPermissions">Permissions</th>
-                                <th data-i18n="lblAllowedTables">Allowed Tables</th>
-                                <th></th>
+                                <th data-filter="list" data-i18n="lblUsername">Username</th>
+                                <th data-filter="list" data-i18n="lblName">Name</th>
+                                <th data-filter="list" data-i18n="lblPermissions">Permissions</th>
+                                <th data-filter="list" data-i18n="lblAllowedTables">Allowed Tables</th>
+                                <th data-nosort></th>
                             </tr>
                         </thead>
                         <tbody id="users-tbody"></tbody>
@@ -107,17 +103,28 @@
             <!-- ══ سلة المحذوفات (استرجاع soft-delete) ══ -->
             <div class="card collapsible">
                 <h2 data-icon="fa-trash-arrow-up" data-i18n="trashTitle">سلة المحذوفات (استرجاع)</h2>
-                <div class="field" style="max-width:340px;">
-                    <label data-i18n="trashTable">الجدول</label>
-                    <select id="del-table"></select>
+                <div class="trash-bar">
+                    <div class="field" style="max-width:340px;margin:0;">
+                        <label data-i18n="trashTable">الجدول</label>
+                        <select id="del-table"></select>
+                    </div>
+                    <div class="field" style="max-width:340px;margin:0;">
+                        <label data-i18n="trashSearch">بحث (رقم أو وصف)</label>
+                        <input type="text" id="del-search" class="pz-search" placeholder="ابحث برقم المفتاح أو الوصف…" autocomplete="off">
+                    </div>
+                    <button id="restore-selected" class="pz-btn" style="width:auto;padding:10px 22px;" disabled>
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span data-i18n="restoreSelected">استرجاع المحدد</span>
+                        <span id="restore-count">(0)</span>
+                    </button>
                 </div>
+                <div id="del-hint" class="hint" style="margin-top:8px;opacity:.75;font-size:.85em;"></div>
                 <div class="table-scroll" style="margin-top:12px;">
-                    <table id="deleted-table">
+                    <table id="deleted-table" class="pz-table pz-zebra" data-checkbox data-sortable data-colfilter>
                         <thead>
                             <tr>
-                                <th data-i18n="trashKey">المفتاح</th>
-                                <th data-i18n="trashDesc">الوصف</th>
-                                <th></th>
+                                <th data-filter="list" data-i18n="trashKey">المفتاح</th>
+                                <th data-filter="list" data-i18n="trashDesc">الوصف</th>
                             </tr>
                         </thead>
                         <tbody id="deleted-tbody"></tbody>
@@ -156,21 +163,25 @@
                         <label data-i18n="fltTo">إلى تاريخ</label>
                         <input type="date" id="audit-to" />
                     </div>
-                    <button class="btn-primary" id="audit-search-btn">
+                    <div class="field">
+                        <label data-i18n="fltSearch">بحث عام</label>
+                        <input type="text" id="audit-q" data-i18n-ph="fltSearchPh" placeholder="جدول / PK / IP / خطأ…" autocomplete="off" />
+                    </div>
+                    <button class="pz-btn" id="audit-search-btn">
                         <i class="fa-solid fa-magnifying-glass"></i> <span data-i18n="searchBtn">بحث</span>
                     </button>
                 </div>
 
                 <div class="audit-table-wrap">
-                    <table id="audit-table-el">
+                    <table id="audit-table-el" class="pz-table pz-zebra">
                         <thead>
                             <tr>
-                                <th data-i18n="thTime">الوقت</th>
-                                <th data-i18n="thTable">الجدول</th>
-                                <th data-i18n="thOperation">العملية</th>
-                                <th>PK</th>
+                                <th data-sortk="changed_at" data-i18n="thTime">الوقت</th>
+                                <th data-sortk="table_name" data-i18n="thTable">الجدول</th>
+                                <th data-sortk="operation" data-i18n="thOperation">العملية</th>
+                                <th data-sortk="pk_value">PK</th>
                                 <th data-i18n="thChanges">التغييرات</th>
-                                <th data-i18n="thUser">المستخدم</th>
+                                <th data-sortk="changed_by" data-i18n="thUser">المستخدم</th>
                             </tr>
                         </thead>
                         <tbody id="audit-tbody"></tbody>
@@ -179,50 +190,44 @@
                 </div>
 
                 <div class="audit-pager">
-                    <button class="btn-outline" id="audit-prev" data-i18n="prev">السابق</button>
+                    <button class="btn-outline pz-btn ghost sm" id="audit-prev" data-i18n="prev">السابق</button>
                     <span id="audit-pageinfo"></span>
-                    <button class="btn-outline" id="audit-next" data-i18n="next">التالي</button>
+                    <button class="btn-outline pz-btn ghost sm" id="audit-next" data-i18n="next">التالي</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ══ Modal تغيير الباسورد ══ -->
-    <div id="pw-modal">
-        <div class="modal-card">
-            <h3><span data-i18n="pwModalTitle">تغيير الباسورد لـ</span> <span id="pw-modal-username"></span></h3>
+    <!-- ══ محتوى مودالات (مخفي — pzModal بينقله للـoverlay ويرجّعه) ══ -->
+    <div id="pw-modal" class="pz-modal-hidden">
+        <div id="pw-modal-content">
+            <h3 class="pz-modal-title"><span data-i18n="pwModalTitle">تغيير الباسورد لـ</span> <span id="pw-modal-username"></span></h3>
             <input type="password" id="pw-modal-input" data-i18n-ph="newPwPh" placeholder="الباسورد الجديد" autocomplete="off" />
-            <div class="modal-actions">
-                <button class="btn-outline" id="pw-modal-cancel" data-i18n="cancel">إلغاء</button>
-                <button class="btn-primary" id="pw-modal-save" data-i18n="save">حفظ</button>
+            <div class="pz-modal-actions">
+                <button class="pz-btn ghost" id="pw-modal-cancel" data-i18n="cancel">إلغاء</button>
+                <button class="pz-btn" id="pw-modal-save" data-i18n="save">حفظ</button>
             </div>
         </div>
     </div>
 
-    <!-- ══ Modal تعديل الجداول المسموحة ══ -->
-    <div id="tables-modal">
-        <div class="modal-card" style="width:400px;">
-            <h3><span data-i18n="tablesModalTitle">الجداول المسموحة لـ</span> <span id="tables-modal-username"></span></h3>
+    <div id="tables-modal" class="pz-modal-hidden">
+        <div id="tables-modal-content">
+            <h3 class="pz-modal-title"><span data-i18n="tablesModalTitle">الجداول المسموحة لـ</span> <span id="tables-modal-username"></span></h3>
             <div id="tables-modal-chips" class="tm-chips"></div>
-            <input type="text" id="tables-modal-search" class="tm-search" placeholder="بحث في الجداول..." autocomplete="off" />
+            <input type="text" id="tables-modal-search" class="tm-search pz-search" placeholder="بحث في الجداول..." autocomplete="off" />
             <div id="tables-modal-list" class="tm-list"></div>
             <p style="font-size:0.72rem; color:var(--text-muted); margin-top:6px;" id="tables-modal-hint"></p>
-            <div class="modal-actions">
-                <button class="btn-outline" id="tables-modal-cancel" data-i18n="cancel">إلغاء</button>
-                <button class="btn-primary" id="tables-modal-save" data-i18n="save">حفظ</button>
+            <div class="pz-modal-actions">
+                <button class="pz-btn ghost" id="tables-modal-cancel" data-i18n="cancel">إلغاء</button>
+                <button class="pz-btn" id="tables-modal-save" data-i18n="save">حفظ</button>
             </div>
         </div>
     </div>
 
-    <script src="/shared/i18n.js"></script>
-    <script src="/shared/confirm-modal.js"></script>
-    <script src="/admin/panel.js"></script>
+    {{ js("i18n", "pz-modal", "msglog", "pz-toast", "/admin/js/core.js", "/admin/js/deleted.js", "/admin/js/tables.js", "/admin/js/users.js", "/admin/js/audit.js") }}
     <script>
         // الوضع الفاتح/الداكن (موحّد عبر الصفحات)
-        pzTheme.wire("admin-theme-btn", function (t) {
-            document.getElementById("admin-theme-btn").textContent = t === "dark" ? "☀️" : "🌙";
-        });
+        pzTheme.wire("admin-theme-btn");
     </script>
 
-</body>
-</html>
+{% endblock %}

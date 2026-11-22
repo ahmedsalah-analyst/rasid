@@ -1,40 +1,28 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rasid | Data Manager</title>
+{% extends "_partials/_base.html" %}
+{% block head %}
+    <title>{brand} | Data Manager</title>
+    {{ js("csrf", "brand") }}
     <link rel="icon" type="image/png" href="/img/logo.PNG" />
 
-    <link href="/vendor/fonts/tajawal.css" rel="stylesheet" />
-    <link href="/vendor/fonts/material-symbols.css" rel="stylesheet" />
-    <link rel="stylesheet" href="/vendor/fontawesome/all.min.css" />
+    {{ css("/vendor/fonts/tajawal.css", "/vendor/fonts/material-symbols.css", "/vendor/fontawesome/all.min.css", "tokens", "code.css") }}
+    {{ js("theme", "session", "pz-format") }}
+    {{ jsd("pz-date") }}
+    {{ css("pz-date", "pz-select", "pz-table", "pz-btn", "pz-kpi", "pz-modal", "pz-toast", "pz-search", "pz-help") }}
+    {{ js("pz-help") }}
+    {{ jsd("pz-table", "pz-select") }}
+{% endblock %}
+{% block body %}
 
-    <link rel="stylesheet" href="/shared/tokens.css" />
-    <link rel="stylesheet" href="code.css" />
-    <script src="/shared/theme.js"></script>
-    <script src="/shared/session.js"></script>
-</head>
-<body>
-
-    <div class="notif-container" id="notif-container"></div>
     <input type="file" id="ce-file-input" accept=".xlsx,.xls" style="display:none" />
 
     <!-- زر تبديل اللغة (مثبّت مكانه — مبيتحركش مع قلب اتجاه الصفحة) -->
     <div id="ce-controls">
-        <button id="ce-theme-btn" title="الوضع الفاتح/الداكن">🌙</button>
+        <button id="ce-theme-btn" title="مظهر الموقع"><i class="fa-solid fa-palette"></i></button>
         <button id="helpToggleBtn" title="عرض/إخفاء التعليمات"><i class="fa-solid fa-circle-question"></i></button>
         <button id="ce-lang-btn" title="العربية / English"><i class="fa-solid fa-globe"></i></button>
     </div>
 
-    <!-- لوحة التعليمات — بتتعبّى من CE_HELP في السكربت أسفل الملف (عربي/إنجليزي) -->
-    <div id="helpPanel" class="hidden">
-        <div class="help-panel-header">
-            <h3>التعليمات</h3>
-            <button id="helpCloseBtn" class="help-close-btn" title="إغلاق التعليمات">&times;</button>
-        </div>
-        <ul></ul>
-    </div>
+    <!-- لوحة التعليمات: قشرة موحّدة من pz-help (المحتوى من CE_HELP أسفل الملف) -->
 
     <div class="layout">
 
@@ -42,15 +30,23 @@
         <aside>
             <div class="sidebar-body">
                 <div class="sidebar-header">
-                    <h2 data-i18n="title">Data Manager</h2>
-                    <p data-i18n="subtitle">System Operational — Deep Link Established</p>
+                    <div class="sh-tt">
+                        <h2 data-i18n="title">Data Manager</h2>
+                        <p data-i18n="subtitle">System Operational — Deep Link Established</p>
+                    </div>
+                    <button type="button" id="ce-widen" class="sidebar-widen" data-i18n-title="widenTip" title="توسيع / تضييق اللوحة">
+                        <span class="material-symbols-outlined">chevron_right</span>
+                    </button>
                 </div>
 
                 <!-- كارت ①: رفع البيانات بالإكسيل (جدول خاص + ملف + شيت + عمليات) -->
                 <div class="ce-card" data-sec="excel">
                     <button class="ce-card-head" type="button">
                         <span class="material-symbols-outlined ce-card-ico">upload_file</span>
-                        <span class="ce-card-title" data-i18n="secExcel">رفع إكسيل</span>
+                        <span class="ce-card-tt">
+                            <span class="ce-card-title" data-i18n="secExcel">رفع إكسيل</span>
+                            <span class="ce-card-sub" data-i18n="subExcel">حمّل ملف وطابق الأعمدة</span>
+                        </span>
                         <span class="material-symbols-outlined ce-card-chev">expand_more</span>
                     </button>
                     <div class="ce-card-body">
@@ -58,69 +54,35 @@
                         <select id="ce-table" data-i18n-title="tableTip" title="اختر الجدول في قاعدة البيانات اللي هترفع فيه">
                             <option value="" data-i18n="selectTable">Select Table</option>
                         </select>
-                        <button class="btn-outline" id="ce-template-btn" disabled title="حمّل ملف إكسيل فاضي بأعمدة الجدول الصحيحة عشان تملاه">
-                            <span class="material-symbols-outlined">download</span>
-                            <span data-i18n="dlTemplate">حمّل قالب إكسيل</span>
-                        </button>
-
                         <div class="ce-sep"></div>
                         <p class="s-step" data-i18n="step2File">2) افتح الملف واختر الشيت</p>
-                        <button class="btn-open" id="ce-open-btn" data-i18n-title="openExcelTip" title="اختيار ملف إكسيل من جهازك لرفعه">
-                            <span class="material-symbols-outlined">file_open</span>
-                            <span id="ce-open-label" data-i18n="openExcel">Open Excel</span>
-                        </button>
+                        <div id="ce-drop" class="ce-drop" tabindex="0" role="button" data-i18n-title="dropExcelTip" title="اسحب ملف إكسيل هنا أو اضغط للتصفّح">
+                            <button type="button" id="ce-drop-clear" class="ce-drop-clear" data-i18n-title="removeFileTip" title="إزالة الملف" aria-label="إزالة الملف">&times;</button>
+                            <span class="material-symbols-outlined ce-drop-ico">upload_file</span>
+                            <span id="ce-open-label" data-i18n="dropExcel">اسحب ملف إكسيل هنا أو اضغط للتصفّح</span>
+                        </div>
                         <select id="ce-sheet" data-i18n-title="sheetTip" title="اختر الشيت من ملف الإكسيل اللي رفعته">
                             <option value="" data-i18n="selectSheet">Select Excel Sheet</option>
                         </select>
-                        <button class="btn-outline" id="ce-preview-btn" disabled data-i18n-title="previewTip" title="فحص الملف قبل الرفع (Dry-run) من غير أي تعديل فعلي على القاعدة">
-                            <span class="material-symbols-outlined">pageview</span>
-                            <span data-i18n="preview">Preview (Dry-run)</span>
-                        </button>
-                        <button class="btn-outline" id="ce-validate-btn" disabled title="فحص كل صفوف الشيت ويطلّع الصفوف اللي فيها مشاكل قبل الرفع">
+                        <button class="btn-outline pz-btn ghost" id="ce-check-btn" disabled data-i18n-title="checkTip" title="فحص الملف والصفوف قبل الرفع (بدون أي تعديل على القاعدة)">
                             <span class="material-symbols-outlined">fact_check</span>
-                            <span data-i18n="validateSheet">فحص البيانات</span>
+                            <span data-i18n="checkData">فحص البيانات</span>
                         </button>
 
                         <div class="ce-sep"></div>
                         <p class="s-step" data-i18n="step3Ops">3) العمليات</p>
                         <p id="ce-ops-hint" class="ce-hint" data-i18n="opsHint">اختر الجدول والشيت الأول عشان الأزرار تشتغل.</p>
                         <div class="ops-grid">
-                            <button class="btn-action btn-insert" id="ce-insert-btn" disabled data-i18n-title="insertTip" title="إضافة كل صفوف الشيت كسجلات جديدة في الجدول">
+                            <button class="btn-action btn-insert pz-btn c-green" id="ce-insert-btn" disabled data-i18n-title="insertTip" title="إضافة كل صفوف الشيت كسجلات جديدة في الجدول">
                                 <span class="material-symbols-outlined">add_box</span> <span data-i18n="insert">Insert</span>
                             </button>
-                            <button class="btn-action btn-update" id="ce-update-btn" disabled data-i18n-title="updateTip" title="تحديث السجلات الموجودة في الجدول بناءً على الـ Primary Key">
+                            <button class="btn-action btn-update pz-btn c-blue" id="ce-update-btn" disabled data-i18n-title="updateTip" title="تحديث السجلات الموجودة في الجدول بناءً على الـ Primary Key">
                                 <span class="material-symbols-outlined">published_with_changes</span> <span data-i18n="update">Update</span>
                             </button>
-                            <button class="btn-action btn-delete" id="ce-delete-btn" disabled data-i18n-title="deleteTip" title="حذف (إخفاء) السجلات اللي مطابقة للـ Primary Key في الشيت — لا يمكن التراجع">
+                            <button class="btn-action btn-delete pz-btn c-red" id="ce-delete-btn" disabled data-i18n-title="deleteTip" title="حذف (إخفاء) السجلات اللي مطابقة للـ Primary Key في الشيت — لا يمكن التراجع">
                                 <span class="material-symbols-outlined">delete_sweep</span> <span data-i18n="delete">Delete</span>
                             </button>
                         </div>
-
-                        <div class="ce-sep"></div>
-                        <button class="btn-outline" id="ce-undo-btn" disabled title="يتراجع عن آخر عملية (إضافة/تعديل/حذف) اتعملت على الجدول ده">
-                            <span class="material-symbols-outlined">undo</span>
-                            <span data-i18n="undoLast">تراجع عن آخر عملية</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- كارت ②: تحميل البيانات (جدول خاص + زر تحميل) -->
-                <div class="ce-card" data-sec="download">
-                    <button class="ce-card-head" type="button">
-                        <span class="material-symbols-outlined ce-card-ico">download</span>
-                        <span class="ce-card-title" data-i18n="secDownload">تحميل البيانات</span>
-                        <span class="material-symbols-outlined ce-card-chev">expand_more</span>
-                    </button>
-                    <div class="ce-card-body">
-                        <p class="s-step" data-i18n="step1Table">1) اختر الجدول</p>
-                        <select id="ce-dl-table" data-i18n-title="tableTip" title="اختر الجدول اللي هتحمّل بياناته">
-                            <option value="" data-i18n="selectTable">Select Table</option>
-                        </select>
-                        <button class="btn-outline" id="ce-download-btn" disabled
-                                data-i18n-title="downloadTip" title="تحميل كل بيانات الجدول المختار كملف إكسيل">
-                            <span class="material-symbols-outlined">download</span>
-                            <span data-i18n="downloadData">Download Table Data</span>
-                        </button>
                     </div>
                 </div>
 
@@ -128,7 +90,10 @@
                 <div class="ce-card" id="ce-rowcard">
                     <button class="ce-card-head" type="button" title="إدخال صف واحد يدوي حسب الجدول المختار">
                         <span class="material-symbols-outlined ce-card-ico">note_add</span>
-                        <span class="ce-card-title" data-i18n="secRowEntry">إدخال صف يدوي</span>
+                        <span class="ce-card-tt">
+                            <span class="ce-card-title" data-i18n="secRowEntry">إدخال صف يدوي</span>
+                            <span class="ce-card-sub" data-i18n="subRow">أضف صف واحد بسرعة</span>
+                        </span>
                         <span class="material-symbols-outlined ce-card-chev">expand_more</span>
                     </button>
                     <div class="ce-card-body">
@@ -137,25 +102,39 @@
                             <option value="" data-i18n="selectTable">Select Table</option>
                         </select>
                         <div id="ce-row-actions" class="row-actions hidden">
-                            <button id="ce-row-save" class="btn-open">
+                            <button id="ce-row-save" class="btn-open pz-btn">
                                 <span class="material-symbols-outlined">save</span>
                                 <span id="ce-row-save-label" data-i18n="saveRow">حفظ الصف</span>
                             </button>
-                            <button id="ce-row-clear" class="btn-outline">
+                            <button id="ce-row-clear" class="btn-outline pz-btn ghost">
                                 <span class="material-symbols-outlined">backspace</span>
                                 <span id="ce-row-clear-label" data-i18n="clearRow">تفريغ</span>
                             </button>
                             <p id="ce-row-status" class="ce-hint"></p>
-                            <div class="ce-sep"></div>
-                            <button id="ce-row-template" class="btn-outline" title="حمّل قالب إكسيل بأعمدة الجدول">
-                                <span class="material-symbols-outlined">download</span>
-                                <span data-i18n="dlTemplate">حمّل قالب إكسيل</span>
-                            </button>
-                            <button id="ce-row-undo" class="btn-outline" title="تراجع عن آخر عملية على الجدول ده">
-                                <span class="material-symbols-outlined">undo</span>
-                                <span data-i18n="undoLast">تراجع عن آخر عملية</span>
-                            </button>
                         </div>
+                    </div>
+                </div>
+
+                <!-- كارت: سجل عملياتي / التراجع (مستقل — عمليات الجلسة الحالية، تراجع من الأحدث) -->
+                <div class="ce-card" data-sec="myops">
+                    <button class="ce-card-head" type="button" title="عملياتك في الجلسة الحالية والتراجع عن آخر عملية">
+                        <span class="material-symbols-outlined ce-card-ico">undo</span>
+                        <span class="ce-card-tt">
+                            <span class="ce-card-title" data-i18n="secMyOpsShort">التراجع</span>
+                            <span class="ce-card-sub" data-i18n="subMyOps">سجل عملياتك في الجلسة</span>
+                        </span>
+                        <span class="material-symbols-outlined ce-card-chev">expand_more</span>
+                    </button>
+                    <div class="ce-card-body">
+                        <p class="s-step" data-i18n="step1Table">1) اختر الجدول</p>
+                        <select id="ce-uo-table" title="اختر الجدول عشان تشوف عملياتك عليه">
+                            <option value="" data-i18n="selectTable">Select Table</option>
+                        </select>
+                        <p class="ce-hint" data-i18n="myOpsHint">عملياتك في الجلسة الحالية بس — التراجع بيشتغل على آخر عملية بس (من الأحدث للأقدم).</p>
+                        <button class="btn-outline pz-btn ghost" id="ce-uo-undo" disabled title="تراجع عن آخر عملية (الأحدث) — لو هتأثر هيوريك السبب">
+                            <span class="material-symbols-outlined">undo</span>
+                            <span data-i18n="undoNewest">تراجع عن آخر عملية</span>
+                        </button>
                     </div>
                 </div>
 
@@ -163,7 +142,10 @@
                 <div class="ce-card" id="ce-revcard">
                     <button class="ce-card-head" type="button" title="معاينة الجدول وسجل نشاطه وسلة محذوفاته">
                         <span class="material-symbols-outlined ce-card-ico">fact_check</span>
-                        <span class="ce-card-title" data-i18n="secReview">مراجعة البيانات</span>
+                        <span class="ce-card-tt">
+                            <span class="ce-card-title" data-i18n="secReview">مراجعة البيانات</span>
+                            <span class="ce-card-sub" data-i18n="subReview">معاينة · نشاط · محذوفات</span>
+                        </span>
                         <span class="material-symbols-outlined ce-card-chev">expand_more</span>
                     </button>
                     <div class="ce-card-body">
@@ -174,11 +156,33 @@
                     </div>
                 </div>
 
+                <!-- كارت: إدارة القوائم المرجعية (lookup) — مخفي لغير admin/editor حتى refInit -->
+                <div class="ce-card" id="ce-refcard" style="display:none">
+                    <button class="ce-card-head" type="button" title="إدارة القوائم المرجعية الصغيرة (الوحدة، نوع اليومية…)">
+                        <span class="material-symbols-outlined ce-card-ico">list_alt</span>
+                        <span class="ce-card-tt">
+                            <span class="ce-card-title" data-i18n="secReference">القوائم المرجعية</span>
+                            <span class="ce-card-sub" data-i18n="subReference">الوحدة · نوع اليومية · العملة…</span>
+                        </span>
+                        <span class="material-symbols-outlined ce-card-chev">expand_more</span>
+                    </button>
+                    <div class="ce-card-body">
+                        <p class="s-step" data-i18n="step1RefTable">اختر القائمة اللي عايز تدير قيمها</p>
+                        <select id="ce-reftable" data-no-pz title="اختر القائمة المرجعية">
+                            <option value="" data-i18n="selectTable">Select Table</option>
+                        </select>
+                        <p class="ce-hint" data-i18n="refHint">أضف · عدّل · احذف قيم القوائم. التعديل بيتصحّح تلقائياً في كل الصفوف المرتبطة.</p>
+                    </div>
+                </div>
+
                 <!-- كارت ⑤: تعديل الجدول (تعديل/حذف صفوف موجودة مباشرة) -->
                 <div class="ce-card" id="ce-editcard">
                     <button class="ce-card-head" type="button" title="تعديل أو حذف صفوف موجودة في الجدول مباشرة">
                         <span class="material-symbols-outlined ce-card-ico">edit_square</span>
-                        <span class="ce-card-title" data-i18n="secEditTable">تعديل الجدول</span>
+                        <span class="ce-card-tt">
+                            <span class="ce-card-title" data-i18n="secEditTable">تعديل الجدول</span>
+                            <span class="ce-card-sub" data-i18n="subEdit">عدّل أو امسح صفوف مباشرة</span>
+                        </span>
                         <span class="material-symbols-outlined ce-card-chev">expand_more</span>
                     </button>
                     <div class="ce-card-body">
@@ -197,19 +201,19 @@
 
             <!-- Stat Cards -->
             <div class="stat-grid">
-                <div class="stat-card" style="border-color: #64748b;">
+                <div class="stat-card pz-kpi c-gray">
                     <p class="sc-label" data-i18n="totalRows">Total Rows</p>
                     <h3 id="ce-total" style="color: #64748b;">0</h3>
                 </div>
-                <div class="stat-card" style="border-color: #10b981;">
+                <div class="stat-card pz-kpi">
                     <p class="sc-label" data-i18n="inserted">Inserted</p>
                     <h3 id="ce-inserted">0</h3>
                 </div>
-                <div class="stat-card" style="border-color: #2980B9;">
+                <div class="stat-card pz-kpi c-blue">
                     <p class="sc-label" data-i18n="updated">Updated</p>
                     <h3 id="ce-updated">0</h3>
                 </div>
-                <div class="stat-card" style="border-color: #ef4444;">
+                <div class="stat-card pz-kpi c-red">
                     <p class="sc-label" data-i18n="deleted">Deleted</p>
                     <h3 id="ce-deleted">0</h3>
                 </div>
@@ -238,19 +242,24 @@
                 <div class="console-grid-bg"></div>
             </div>
 
+            <!-- سجل عملياتي / التراجع — يظهر في اللوحة اليمنى لما تفتح الكارت -->
+            <div id="ce-uo-view" class="hidden">
+                <div id="ce-uo-list" class="ce-uo-list"></div>
+            </div>
+
             <!-- محرّر البيانات inline (بديل للـ Console عند الضغط على الزر) -->
             <div id="ce-editor" class="hidden">
                 <div class="editor-bar">
-                    <button id="ce-editor-save" class="btn-outline">
+                    <button id="ce-editor-save" class="btn-open pz-btn">
                         <span class="material-symbols-outlined">save</span>
                         <span id="ce-editor-save-label">حفظ التعديلات</span>
                     </button>
                     <span id="ce-editor-status" class="editor-status"></span>
-                    <span class="editor-pager">
-                        <button id="ce-page-prev" class="btn-outline">‹</button>
+                    <span class="editor-pager" id="ce-editor-pager">
+                        <button id="ce-page-prev" class="pg-btn">‹</button>
                         <span id="ce-page-info">—</span>
-                        <button id="ce-page-next" class="btn-outline">›</button>
-                        <button id="ce-fullscreen" class="btn-outline" title="ملء الشاشة">
+                        <button id="ce-page-next" class="pg-btn">›</button>
+                        <button id="ce-fullscreen" class="pg-btn" title="ملء الشاشة">
                             <span class="material-symbols-outlined">fullscreen</span>
                         </button>
                     </span>
@@ -276,7 +285,7 @@
                     <button class="rev-tab" data-tab="activity" data-i18n="tabActivity">سجل النشاط</button>
                     <button class="rev-tab" data-tab="trash" data-i18n="tabTrash">سلة المحذوفات</button>
                     <span id="ce-rev-status" class="editor-status"></span>
-                    <span class="ce-pager-fixed" id="ce-rev-pager" style="display:none;">
+                    <span id="ce-rev-pager" style="display:none;">
                         <button id="ce-rev-next" class="pg-btn" title="التالي">
                             <span class="material-symbols-outlined">chevron_left</span>
                         </button>
@@ -287,15 +296,14 @@
                     </span>
                 </div>
                 <div class="te-search" id="ce-rev-search">
-                    <input id="ce-rev-q" class="te-q" placeholder="🔎 بحث عام في كل الأعمدة…">
-                    <select id="ce-rev-fcol" class="te-fcol" title="ابحث بعمود محدّد (id / تاريخ / أي عمود)">
-                        <option value="">— بحث بعمود —</option>
+                    <select id="ce-rev-fcol" class="te-fcol" title="اختر عمود عشان تفلتر عليه — أو سيبه فاضي لبحث عام">
+                        <option value="">— كل الأعمدة —</option>
                     </select>
-                    <input id="ce-rev-fval" class="te-fval" placeholder="القيمة">
+                    <input id="ce-rev-q" class="te-q pz-search" placeholder="🔎 بحث عام في كل الأعمدة…">
                     <span id="ce-rev-daterange" class="te-daterange hidden">
-                        <input id="ce-rev-dfrom" type="date" title="من"><span class="te-arrow">→</span><input id="ce-rev-dto" type="date" title="إلى">
+                        <input id="ce-rev-dfrom" class="pz-date sm" type="date" title="من"><span class="te-arrow">→</span><input id="ce-rev-dto" class="pz-date sm" type="date" title="إلى">
                     </span>
-                    <button id="ce-rev-clear" class="btn-outline" title="مسح البحث">مسح</button>
+                    <button id="ce-rev-clear" class="btn-outline pz-btn ghost" title="مسح البحث">مسح</button>
                     <span id="ce-rev-count" class="te-count"></span>
                 </div>
                 <div class="editor-scroll" id="ce-rev-scroll">
@@ -306,19 +314,18 @@
             <!-- تعديل الجدول المباشر (تعديل/حذف صفوف موجودة) -->
             <div id="ce-tableedit" class="hidden">
                 <div class="te-search">
-                    <input id="ce-te-q" class="te-q" placeholder="🔎 بحث عام في كل الأعمدة…">
-                    <select id="ce-te-fcol" class="te-fcol" title="ابحث بعمود محدّد (id / تاريخ / أي عمود)">
-                        <option value="">— بحث بعمود —</option>
+                    <select id="ce-te-fcol" class="te-fcol" title="اختر عمود عشان تفلتر عليه — أو سيبه فاضي لبحث عام">
+                        <option value="">— كل الأعمدة —</option>
                     </select>
-                    <input id="ce-te-fval" class="te-fval" placeholder="القيمة">
+                    <input id="ce-te-q" class="te-q pz-search" placeholder="🔎 بحث عام في كل الأعمدة…">
                     <span id="ce-te-daterange" class="te-daterange hidden">
-                        <input id="ce-te-dfrom" type="date" title="من"><span class="te-arrow">→</span><input id="ce-te-dto" type="date" title="إلى">
+                        <input id="ce-te-dfrom" class="pz-date sm" type="date" title="من"><span class="te-arrow">→</span><input id="ce-te-dto" class="pz-date sm" type="date" title="إلى">
                     </span>
-                    <button id="ce-te-clear" class="btn-outline" title="مسح البحث">مسح</button>
+                    <button id="ce-te-clear" class="btn-outline pz-btn ghost" title="مسح البحث">مسح</button>
                     <span id="ce-te-status" class="editor-status"></span>
                     <span id="ce-te-count" class="te-count"></span>
                 </div>
-                <span class="ce-pager-fixed">
+                <span id="ce-te-pager">
                     <button id="ce-te-next" class="pg-btn" title="التالي">
                         <span class="material-symbols-outlined">chevron_left</span>
                     </button>
@@ -332,11 +339,27 @@
                 </div>
             </div>
 
+            <!-- إدارة القوائم المرجعية (lookup): إضافة/تعديل/حذف قيم -->
+            <div id="ce-reference" class="hidden">
+                <div class="te-search">
+                    <input id="ce-ref-new" class="te-q pz-search" placeholder="➕ قيمة جديدة…">
+                    <button id="ce-ref-add" class="btn-open pz-btn" title="إضافة القيمة">
+                        <span class="material-symbols-outlined">add</span>
+                        <span>إضافة</span>
+                    </button>
+                    <span id="ce-ref-status" class="editor-status"></span>
+                    <span id="ce-ref-count" class="te-count"></span>
+                </div>
+                <div class="editor-scroll" id="ce-ref-scroll">
+                    <div id="ce-ref-content"></div>
+                </div>
+            </div>
+
             <!-- ربط الأعمدة: عمود الإكسيل ← عمود الجدول (أو تجاهل) -->
             <div id="ce-mapping" class="hidden">
                 <div class="editor-bar">
                     <span id="ce-map-status" class="editor-status"></span>
-                    <button id="ce-map-auto" class="btn-outline" title="إعادة المطابقة التلقائية بالاسم">
+                    <button id="ce-map-auto" class="btn-outline pz-btn ghost" title="إعادة المطابقة التلقائية بالاسم">
                         <span class="material-symbols-outlined">auto_fix_high</span>
                         <span data-i18n="autoMatch">مطابقة تلقائية</span>
                     </button>
@@ -349,21 +372,45 @@
         </main>
     </div>
 
-    <!-- فوتر ثابت: محرّر البيانات (زي فوتر التبويبات في تقرير التكاليف) -->
-    <div id="ce-editor-footer" class="ce-editor-footer">
-        <button id="ce-mapping-fab" type="button" title="اربط أعمدة ملف الإكسيل بأعمدة الجدول، وتجاهل أي عمود مش محتاجه">
-            <span class="material-symbols-outlined">swap_horiz</span>
-            <span id="ce-mapping-fab-label" data-i18n="mapColumns">ربط الأعمدة</span>
-        </button>
-        <button id="ce-editor-fab" type="button" title="تصحيح أخطاء بسيطة على الشيت المحمّل مباشرة">
-            <span class="material-symbols-outlined">edit_note</span>
-            <span id="ce-editor-fab-label">محرّر البيانات</span>
-        </button>
-    </div>
+    <!-- فوتر سياقي موحّد: محتواه يتبدّل حسب الكارت النشِط (ceMountFooter بينقل العناصر جواه) -->
+    <footer id="ce-footer" aria-label="أدوات القسم">
+        <div class="ce-foot-grp" data-foot="excel">
+            <button id="ce-mapping-fab" type="button" title="اربط أعمدة ملف الإكسيل بأعمدة الجدول، وتجاهل أي عمود مش محتاجه">
+                <span class="material-symbols-outlined">swap_horiz</span>
+                <span id="ce-mapping-fab-label" data-i18n="mapColumns">ربط الأعمدة</span>
+            </button>
+            <button id="ce-editor-fab" type="button" title="تصحيح أخطاء بسيطة على الشيت المحمّل مباشرة">
+                <span class="material-symbols-outlined">edit_note</span>
+                <span id="ce-editor-fab-label">محرّر البيانات</span>
+            </button>
+        </div>
+        <div class="ce-foot-grp" data-foot="editor"></div>
+        <div class="ce-foot-grp" data-foot="mapping">
+            <button id="ce-map-back" type="button" title="رجوع لشاشة الكونسول">
+                <span class="material-symbols-outlined">arrow_back</span>
+                <span>رجوع</span>
+            </button>
+        </div>
+        <div class="ce-foot-grp" data-foot="row"></div>
+        <div class="ce-foot-grp" data-foot="myops">
+            <span class="ce-foot-count" id="ce-uo-count"></span>
+        </div>
+        <div class="ce-foot-grp" data-foot="review">
+            <button id="ce-rev-dl-view" type="button" title="تحميل النتيجة المفلترة المعروضة كملف إكسيل">
+                <span class="material-symbols-outlined">download</span>
+                <span data-i18n="dlView">تحميل المعروض</span>
+            </button>
+            <button id="ce-rev-dl-all" type="button" title="تحميل الجدول كامل كملف إكسيل">
+                <span class="material-symbols-outlined">download_for_offline</span>
+                <span data-i18n="dlAll">تحميل الكل</span>
+            </button>
+        </div>
+        <div class="ce-foot-grp" data-foot="edittable"></div>
+        <div class="ce-foot-grp" data-foot="reference"></div>
+    </footer>
 
-    <script src="/shared/i18n.js"></script>
-    <script src="/shared/confirm-modal.js"></script>
-    <script src="code.js"></script>
+    {{ js("i18n", "pz-modal", "msglog", "pz-toast") }}
+    <script type="module" src="js/main.js"></script>
 
     <script>
         // ══════════════════════════════════════════════════════════════
@@ -394,42 +441,14 @@
                 ],
             },
         };
-        function _ceHelpLang() {
-            const l = document.documentElement.lang || localStorage.getItem("pz_lang") || "en";
-            return String(l).toLowerCase().indexOf("ar") === 0 ? "ar" : "en";
-        }
-        function renderCeHelp() {
-            const h = CE_HELP[_ceHelpLang()] || CE_HELP.en;
-            const panel = document.getElementById("helpPanel");
-            const titleEl = panel.querySelector(".help-panel-header h3");
-            if (titleEl) titleEl.textContent = h.title;
-            const ul = panel.querySelector("ul");
-            if (ul) {
-                ul.innerHTML = "";
-                h.steps.forEach(s => {
-                    const li = document.createElement("li");
-                    li.textContent = s;            // textContent — آمن ضد أي HTML
-                    ul.appendChild(li);
-                });
-            }
-        }
-        renderCeHelp();
-        // أعِد البناء لما اللغة تتغيّر (shared/i18n بيغيّر lang على عنصر <html>)
-        new MutationObserver(renderCeHelp).observe(
-            document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-
-        document.getElementById("helpToggleBtn").addEventListener("click", () => {
-            document.getElementById("helpPanel").classList.toggle("hidden");
-        });
-        document.getElementById("helpCloseBtn").addEventListener("click", () => {
-            document.getElementById("helpPanel").classList.add("hidden");
+        // لوحة التعليمات الموحّدة (pz-help)
+        pzHelp.wire("helpToggleBtn", () => {
+            const h = CE_HELP[pzHelp.lang()] || CE_HELP.en;
+            return { title: h.title, items: h.steps };
         });
 
         // الوضع الفاتح/الداكن (موحّد عبر الصفحات)
-        pzTheme.wire("ce-theme-btn", function (t) {
-            document.getElementById("ce-theme-btn").textContent = t === "dark" ? "☀️" : "🌙";
-        });
+        pzTheme.wire("ce-theme-btn");
     </script>
 
-</body>
-</html>
+{% endblock %}

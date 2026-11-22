@@ -1,13 +1,13 @@
 {
-  "name": "Rasid",
-  "short_name": "Rasid",
-  "description": "منصّة إدارة بيانات لأي نظام",
+  "name": "{app_name}",
+  "short_name": "{brand}",
+  "description": "نظام التحكم في تكاليف مشاريع {brand}",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0e1613",
-  "theme_color": "#022c22",
+  "background_color": "{pwa_bg}",
+  "theme_color": "{pwa_theme}",
   "lang": "ar",
   "dir": "rtl",
   "icons": [

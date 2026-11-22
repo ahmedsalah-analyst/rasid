@@ -1,0 +1,467 @@
+{% extends "_partials/_base.html" %}
+{% block head %}
+    <title>لوحة مؤشرات المشاريع | P.ZONE Dashboard</title>
+    {{ js("csrf") }}  {# لازم: session.js بيبعت /api/heartbeat (POST) #}
+
+    {{ css("/vendor/fonts/tajawal.css", "/vendor/leaflet/leaflet.css") }}
+    <link rel="icon" type="image/png" href="/img/logo.PNG" />
+    {{ css("tokens", "/vendor/fontawesome/all.min.css", "assets/css/style.css") }}
+    {{ js("theme", "brand", "pz-format") }}
+    {{ jsd("pz-header") }}
+    {{ js("session") }}
+    {{ css("pz-select", "pz-date") }}
+    {{ jsd("pz-date") }}
+    {{ css("pz-scroll") }}
+    {{ jsd("pz-scroll") }}
+    {{ css("pz-table", "pz-btn", "pz-kpi", "pz-modal", "pz-toast", "pz-tabbar", "pz-footer", "pz-header", "pz-help", "pz-loading") }}
+    {{ js("pz-help") }}
+    {{ jsd("pz-table", "pz-tabbar", "pz-select", "pz-export", "pz-modal", "msglog", "pz-toast") }}
+{% endblock %}
+{% block body_attrs %} data-theme="light"{% endblock %}{% block body %}
+
+    <!-- شاشة التحميل -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="loading-card">
+            <div class="loading-spinner"></div>
+            <p id="loadingMsg">جاري تحميل البيانات...</p>
+        </div>
+    </div>
+
+    <!-- الهيدر مع الفلاتر المدمجة -->
+    <header class="app-header pz-header is-fixed">
+        <!-- الشعار والعنوان — ثابت دائماً على اليسار -->
+        <div class="header-title-section pz-header-brand">
+            <img src="assets/logo.PNG" data-brand-alt alt="P.Zone" class="pz-header-logo">
+            <div class="header-text">
+                <h1 data-i18n="title">لوحة مؤشرات المشاريع</h1>
+                <span data-i18n="subtitle">تحديث مباشر تفاعلي عصري</span>
+                <span style="opacity:.85;font-size:.72rem;display:block;margin-top:2px" data-pz-datadate="cost"></span>
+            </div>
+        </div>
+
+        <!-- فلاتر البحث في منتصف الهيدر -->
+        <div class="header-filters pz-header-mid">
+            <div class="hf-group pz-filter">
+                <label class="hf-label" data-i18n="filterProject">بحث بالمشروع</label>
+                <select id="globalProjectFilter" class="hf-select">
+                    <option value="all">All</option>
+                </select>
+            </div>
+
+            <button id="resetFiltersBtn" class="hf-refresh pz-btn round on-dark" title="إعادة ضبط الفلاتر">↻</button>
+
+            <div class="hf-group pz-filter">
+                <label class="hf-label" data-i18n="filterDates">بحث بالتاريخ</label>
+                <div class="hf-dates">
+                    <input type="date" id="startDateFilter" class="pz-date on-dark sm" value="2023-01-01">
+                    <span class="hf-date-sep">—</span>
+                    <input type="date" id="endDateFilter" class="pz-date on-dark sm" value="2027-12-31">
+                </div>
+            </div>
+        </div>
+
+        <!-- أزرار الإجراءات — ثابتة دائماً على اليمين -->
+        <div class="header-actions pz-header-actions">
+            <button class="header-action-btn round pz-btn round on-dark" id="alertsBellBtn" title="عرض التنبيهات والإشعارات">
+                <i class="fa-solid fa-bell"></i> <span class="badge" id="alertsCount">0</span>
+            </button>
+            <div class="alerts-dropdown" id="alertsDropdown">
+                <div class="alerts-header">
+                    <span data-i18n="alertsPanelTitle">التنبيهات والإشعارات</span>
+                    <span id="alertsCloseBtn" style="color:var(--danger-color);cursor:pointer;" title="إغلاق">&times;</span>
+                </div>
+                <div class="alerts-list" id="alertsListContainer"></div>
+            </div>
+            <button class="pz-btn round on-dark" id="helpToggleBtn" title="عرض/إخفاء التعليمات"><i class="fa-solid fa-circle-question"></i></button>
+            <button class="pz-btn round on-dark" id="langToggleBtn" title="Switch language / تبديل اللغة"><i class="fa-solid fa-globe"></i></button>
+            <button class="pz-btn round on-dark" id="themeToggleBtn" title="تبديل المظهر"><i class="fa-solid fa-moon"></i></button>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="app-content">
+
+        <!-- التبويب الأول: الموقف العام للمشاريع -->
+        <div id="general-tab" class="tab-pane">
+            <div class="dashboard-grid">
+                <div class="kpis-row">
+                    <div class="kpi-card pz-kpi">
+                        <span class="kpi-value" id="kpiTotalCost">-</span>
+                        <span class="kpi-label" data-i18n="totalCost">إجمالي التكلفة</span>
+                    </div>
+                    <div class="kpi-card orange pz-kpi c-orange">
+                        <span class="kpi-value" id="kpiContractWorks">-</span>
+                        <span class="kpi-label" data-i18n="contractWorks">إجمالي الأعمال التعاقدية</span>
+                    </div>
+                    <div class="kpi-card pink pz-kpi c-pink">
+                        <span class="kpi-value" id="kpiContractValue">-</span>
+                        <span class="kpi-label" data-i18n="contractValue">قيمة التعاقد</span>
+                    </div>
+                    <div class="kpi-card teal pz-kpi c-teal" id="kpiConsumptionCard">
+                        <span class="kpi-value" id="kpiContractUsage">-</span>
+                        <span class="kpi-label" data-i18n="contractUsage">نسبة استهلاك العقد %</span>
+                    </div>
+                </div>
+
+                <div class="charts-row">
+                    <div class="card">
+                        <div class="card-title"><span data-i18n="costDistDonut">توزيع التكلفة (دونات)</span><span id="catChipGen" class="cat-chip-slot" style="display:none"></span><button id="donutHelpBtn" class="zone-btn" style="padding:2px 8px;font-size:12px" title="تعليمات الفلترة"><i class="fa-solid fa-circle-question"></i></button></div>
+                        <div style="display:flex;gap:8px;height:calc(100% - 32px);min-height:180px;">
+                            <div class="chart-container" style="flex:1;height:100%;"><canvas id="donutChart1"></canvas></div>
+                            <div id="donutLegend1" data-pz-arrows style="min-width:130px;max-width:150px;overflow-y:auto;font-family:'Tajawal',sans-serif;"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><span data-i18n="costDistPie">توزيع التكلفة (قطاعي)</span><button id="pieHelpBtn" class="zone-btn" style="padding:2px 8px;font-size:12px" title="تعليمات الفلترة"><i class="fa-solid fa-circle-question"></i></button></div>
+                        <div style="display:flex;gap:8px;height:calc(100% - 32px);min-height:180px;">
+                            <div class="chart-container" style="flex:1;height:100%;"><canvas id="pieChart1"></canvas></div>
+                            <div id="pieLegend" data-pz-arrows style="min-width:130px;max-width:150px;overflow-y:auto;font-family:'Tajawal',sans-serif;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-row">
+                    <div class="card sticky-total-card">
+                        <div class="card-title"><span data-i18n="costItems">التكلفة حسب البنود الرئيسية</span><button id="itemsHelpBtn" class="zone-btn" style="padding:2px 8px;font-size:12px" title="تعليمات قراءة الجدول"><i class="fa-solid fa-circle-question"></i></button></div>
+                        <div class="pzc-scroll">
+                            <table class="custom-table pz-table pz-zebra" id="costItemsTable">
+                                <thead><tr>
+                                    <th data-i18n="costType">نوع التكلفة</th>
+                                    <th style="text-align:start;"><span data-i18n="totalCost">إجمالي التكلفة</span> <button type="button" id="itemsUnitBtn" class="unit-toggle" title="تبديل العرض: مختصر / كامل">مختصر</button></th>
+                                    <th style="text-align:center;min-width:54px;" data-i18n="itemPercentage">النسبة%</th>
+                                </tr></thead>
+                                <tbody></tbody>
+                                <tfoot></tfoot>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title" data-i18n="operationalCosts">المصاريف التشغيلية (أفقي)</div>
+                        <div class="chart-container"><canvas id="horizontalBarChart1"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- لوحة التواريخ الجانبية -->
+            <div class="side-panel">
+                <div class="card" style="overflow:visible;padding-bottom:14px;">
+                    <div class="card-title" data-i18n="contractInfo">معلومات العقد والمدد الزمنية</div>
+                    <div style="display:flex;flex-direction:column;gap:12px;margin-top:10px;">
+                        <div class="date-box" style="background-color:var(--primary-green);color:var(--white);">
+                            <span class="lbl" style="color:rgba(255,255,255,0.8);" data-i18n="contractDate">تاريخ التعاقد</span>
+                            <span class="val" id="dateContract" style="color:var(--white);font-size:16px;">-</span>
+                        </div>
+                        <div class="date-section-title" data-i18n="plannedDate">التاريخ المخطط له</div>
+                        <div style="display:flex;gap:8px;">
+                            <div class="date-box"><span class="lbl" data-i18n="startDate">تاريخ البدء</span><span class="val" id="datePlannedStart">-</span></div>
+                            <div class="date-box"><span class="lbl" data-i18n="endDate">تاريخ النهاية</span><span class="val" id="datePlannedEnd">-</span></div>
+                        </div>
+                        <div class="date-section-title" data-i18n="actualDate">التاريخ الفعلي</div>
+                        <div style="display:flex;gap:8px;">
+                            <div class="date-box"><span class="lbl" data-i18n="startDate">تاريخ البدء</span><span class="val" id="dateActualStart">-</span></div>
+                            <div class="date-box"><span class="lbl" data-i18n="endDate">تاريخ النهاية</span><span class="val" id="dateActualEnd">-</span></div>
+                        </div>
+                        <hr style="border:0;border-top:1px solid var(--border-color);margin:8px 0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:var(--bg-body);border-radius:8px;border:1px solid var(--border-color);">
+                            <span style="font-weight:700;font-size:12px;" data-i18n="projectDuration">المدة الزمنية للمشروع</span>
+                            <span id="durDaysVal" class="val" style="color:var(--primary-green);font-size:13px;font-weight:800;text-align:left;">-</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:var(--bg-body);border-radius:8px;border:1px solid var(--border-color);">
+                            <span style="font-weight:700;font-size:12px;" data-i18n="timePassed">مر من الجدول الزمني</span>
+                            <span id="elapsedDaysVal" class="val" style="color:var(--accent-pink);font-size:13px;font-weight:800;text-align:left;">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- التبويب الثاني: التوزيع الجغرافي -->
+        <div id="geographic-tab" class="tab-pane active">
+            <div class="side-panel">
+                <div class="card" style="flex:1;">
+                    <div class="zone-filter-head">
+                        <span class="card-title" data-i18n="filterZone" style="margin:0;">فلترة حسب منطقة المشروع</span>
+                        <span id="zoneCount" class="zone-count"></span>
+                    </div>
+                    <div class="zone-list-wrap" id="zoneListWrap">
+                        <div class="zone-list" id="zoneFilterList">
+                            <button class="zone-btn active">
+                                <span data-i18n-data="all">كل المناطق</span>
+                                <span class="dot" style="background-color:var(--primary-green);"></span>
+                            </button>
+                        </div>
+                        <div class="zone-fade"></div>
+                        <div class="zone-more-hint" id="zoneMoreHint">
+                            <span data-i18n="scrollMore">فيه كمان تحت</span> <span class="zmh-arrow">⌄</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="map-card card">
+                <div class="card-title" data-i18n="mapTitle">توزيع المشاريع على الخريطة التفاعلية</div>
+                <div id="map"></div>
+                <div class="map-legend" id="mapLegend"></div>
+            </div>
+        </div>
+
+        <!-- التبويب الثالث: الموقف الزمني -->
+        <div id="timeline-tab" class="tab-pane">
+
+            <!-- Side panel: فلتر المناطق فقط -->
+            <div class="side-panel">
+                <div class="card" style="flex:1;">
+                    <div class="card-title" data-i18n="filterZonesTimeline">تصفية المناطق</div>
+                    <div class="zone-list" id="timelineZoneList">
+                        <button class="zone-btn active">كل المناطق</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- المحتوى الرئيسي: كروت + جدول + Chart (مع scroll) -->
+            <div class="dashboard-grid" style="overflow-y:auto;overflow-x:hidden;">
+
+                <!-- الصف الأول: 2 KPI كروت + جدول المتجاوزين -->
+                <div class="charts-row">
+                    <div style="display:flex;flex-direction:column;gap:12px;min-width:140px;">
+                        <div class="kpi-card pink pz-kpi c-pink" style="flex:none;">
+                            <span class="kpi-value" id="overBudgetProjectsCount">-</span>
+                            <span class="kpi-label" data-i18n="overBudgetCount">عدد المشاريع المتجاوزة للميزانية</span>
+                        </div>
+                        <div class="kpi-card orange pz-kpi c-orange" style="flex:none;">
+                            <span class="kpi-value" id="totalDelayDaysVal">-</span>
+                            <span class="kpi-label" data-i18n="delayDays">أيام التأخير في البدء</span>
+                        </div>
+                    </div>
+                    <div class="card" style="flex:1;">
+                        <div class="card-title" data-i18n="overBudgetTitle">المشاريع المتجاوزة للميزانية</div>
+                        <div class="table-container">
+                            <table class="custom-table pz-table pz-zebra" id="overBudgetTable">
+                                <thead><tr>
+                                    <th data-i18n="overBudgetText">السبب</th>
+                                    <th data-i18n="projectNameText">اسم المشروع</th>
+                                </tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- الصف الثاني: Timeline Chart مع Drill-down -->
+                <div class="card" style="flex:1;min-height:300px;display:flex;flex-direction:column;">
+                    <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                        <span data-i18n="timelineChartTitle">الموقف المالي الفعلي والتكلفة ربع السنوية (مليار)</span>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <button id="drillUpBtn" style="display:none;padding:4px 12px;font-size:11px;background:var(--primary-green);color:#fff;border:none;border-radius:6px;cursor:pointer;" title="الرجوع لمستوى أعلى (من ربع سنوي للسنوات)">▲ صعود</button>
+                            <span id="drillBreadcrumb" style="font-size:11px;color:var(--text-muted);">📅 السنوات</span>
+                        </div>
+                    </div>
+                    <div class="chart-container" style="flex:1;min-height:250px;"><canvas id="timelineChartCanvas"></canvas></div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- التبويب الرابع: تفاصيل المشروع -->
+        <div id="details-tab" class="tab-pane">
+            <div class="card" style="flex:1.5;height:100%;display:flex;flex-direction:column;">
+                <div class="card-title">
+                    <span data-i18n="costDetailsTitle">تفاصيل بنود تكاليف المشروع ونسبتها</span>
+                    <span style="display:inline-flex;align-items:center;gap:8px">
+                        <button id="openDetailsModalBtn" class="zone-btn" style="padding:4px 12px;font-size:12px;" data-i18n="adminDetailsBtn" title="عرض معلومات الإشراف ومدير المشروع والاستشاري">📑 عرض التفاصيل الإدارية</button>
+                        <button id="detailsHelpBtn" class="zone-btn" style="padding:4px 10px;font-size:12px;" title="تعليمات قراءة الجدول"><i class="fa-solid fa-circle-question"></i></button>
+                    </span>
+                </div>
+                <div class="pzc-scroll" style="flex:1;">
+                    <table class="custom-table pz-table pz-zebra" id="detailsTable">
+                        <thead><tr>
+                            <th data-sortk="name" data-i18n="costDetailItem">تفاصيل التكاليف</th>
+                            <th data-sortk="total" style="text-align:center;"><span data-i18n="totalCost">إجمالي التكلفة</span> <button type="button" id="detUnitBtn" class="unit-toggle" title="تبديل العرض: مختصر / كامل">مختصر</button></th>
+                            <th data-sortk="total" style="text-align:center;" data-i18n="itemPercentage">نسبة البند من الإجمالي</th>
+                        </tr></thead>
+                        <tbody></tbody>
+                        <tfoot></tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="dashboard-grid" style="flex:1.2;">
+                <div class="card" style="flex:1;">
+                    <div class="card-title"><span data-i18n="costDistDonut">توزيع التكلفة التفصيلية (دونات)</span><span id="catChipDet" class="cat-chip-slot" style="display:none"></span><button id="donut4HelpBtn" class="zone-btn" style="padding:2px 8px;font-size:12px" title="تعليمات الفلترة"><i class="fa-solid fa-circle-question"></i></button></div>
+                    <div style="display:flex;gap:8px;height:calc(100% - 32px);min-height:180px;">
+                        <div class="chart-container" style="flex:1;height:100%;"><canvas id="donutChart4"></canvas></div>
+                        <div id="donutLegend4" data-pz-arrows style="min-width:130px;max-width:150px;overflow-y:auto;font-family:'Tajawal',sans-serif;"></div>
+                    </div>
+                </div>
+                <div class="card" style="flex:1;">
+                    <div class="card-title" data-i18n="costDistPie">مقارنة التكاليف الكبرى (رأسي)</div>
+                    <div class="chart-container" style="height:100%;"><canvas id="verticalBarChart4"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- شريط التبويبات السفلي -->
+    <footer class="app-footer pz-footer">
+        <nav class="tabs-container pz-tabbar on-dark">
+            <button class="pz-tab active" data-tab="geographic-tab" title="خريطة توزيع المشاريع جغرافياً"><span data-i18n="tabGeographic">التوزيع الجغرافي للمشاريع</span></button>
+            <button class="pz-tab" data-tab="general-tab" title="نظرة عامة على تكلفة كل المشاريع"><span data-i18n="tabGeneral">الموقف العام للمشاريع</span></button>
+            <button class="pz-tab" data-tab="details-tab" title="تفاصيل بنود التكلفة لكل مشروع"><span data-i18n="tabDetails">تفاصيل المشروع</span></button>
+            <button class="pz-tab" data-tab="timeline-tab" title="الموقف الزمني والمالي ربع السنوي"><span data-i18n="tabTimeline">الموقف الزمني للمشاريع</span></button>
+        </nav>
+    </footer>
+
+    <!-- مودال التفاصيل الإدارية -->
+    <div id="detailsModal" class="pz-modal-hidden">
+        <div id="detailsModal-content">
+            <div class="pz-modal-head">
+                <h3 class="pz-modal-title" data-i18n="modalTitle">تفاصيل الإشراف وإدارة المشاريع</h3>
+                <button id="closeDetailsModalBtn" class="pz-modal-close" title="إغلاق النافذة">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-item"><span data-i18n="pmLabel">مدير المشروع الرئيسي:</span><span id="detailsPM">-</span></div>
+                <div class="modal-item"><span data-i18n="ownerLabel">مالك العقد:</span><span id="detailsOwner">-</span></div>
+                <div class="modal-item"><span data-i18n="consultantLabel">الاستشاري الهندسي:</span><span id="detailsConsultant">-</span></div>
+                <div class="modal-item"><span data-i18n="statusLabel">حالة المتابعة الفنية:</span><span id="detailsStatus" style="color:var(--primary-green);">-</span></div>
+                <div class="modal-item"><span data-i18n="notesLabel">ملاحظات التقدم:</span><span id="detailsNotes">-</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- لوحة التعليمات -->
+    <!-- لوحة التعليمات: قشرة موحّدة من pz-help (المحتوى من REPORT_HELP تحت) -->
+
+    <!-- مكتبات JS -->
+    {{ js("/vendor/js/chart.umd.js", "/vendor/js/chartjs-plugin-datalabels.js", "/vendor/leaflet/leaflet.js") }}
+    <script type="module" src="assets/js/app.js"></script>
+    <script>
+        // ══════════════════════════════════════════════════════════════
+        //   نص المساعدة (❓) بتاع صفحة Cost — عدّل الخطوات من هنا بس.
+        //   كل جملة في steps = نقطة في القائمة. عربي/إنجليزي بيتبدّلوا مع اللغة.
+        // ══════════════════════════════════════════════════════════════
+        const REPORT_HELP = {
+            ar: {
+                title: "التعليمات",
+                steps: [
+                    "استخدم البحث بالمشروع أو بالتاريخ، أو اختَر المنطقة المطلوبة.",
+                    "الصفحات تحت (التوزيع الجغرافي، الموقف العام، تفاصيل المشروع، الموقف الزمني) بتبدّل عرض البيانات.",
+                    "ضع الماوس على أي منطقة في الخريطة أو الرسم البياني عشان توضّح تفاصيل أكتر.",
+                    "زر الجرس بيعرض التنبيهات، وزر القمر بيبدّل بين الوضع الفاتح والداكن، وزر التحديث بيرجّع كل الفلاتر لوضعها الطبيعي.",
+                ],
+            },
+            en: {
+                title: "Help",
+                steps: [
+                    "Use search by project or by date, or select the required zone.",
+                    "The bottom tabs (Geographic, General, Project Details, Timeline) switch the data view.",
+                    "Hover over any region on the map or chart to reveal more detail.",
+                    "The bell shows alerts, the moon toggles light/dark mode, and the refresh button resets all filters to default.",
+                ],
+            },
+        };
+        // لوحة التعليمات الموحّدة (pz-help)
+        pzHelp.wire("helpToggleBtn", () => {
+            const h = REPORT_HELP[pzHelp.lang()] || REPORT_HELP.en;
+            return { title: h.title, items: h.steps };
+        });
+
+        // تعليمات قراءة جدول تفاصيل التكاليف (زر «؟» جنب التفاصيل الإدارية)
+        const DETAILS_HELP = {
+            ar: { title: "طريقة قراءة الجدول", steps: [
+                "<b>إجمالي التكلفة</b>: زر <b>مختصر/كامل</b> جنب العنوان يبدّل العرض — مختصر (294.7M · 88.9K) أو الرقم الكامل بالكوما.",
+                "<b>ترتيب</b>: اضغط على رأس أي عمود (تفاصيل / إجمالي التكلفة / النسبة) للترتيب تصاعدي↔تنازلي، والسهم ▲▼ بيوضّح.",
+                "<b>النسبة</b>: حصة البند من إجمالي التكاليف.",
+                "<b>فلترة بالفئة</b>: اضغط قسم في دونات «توزيع التكلفة التفصيلية» فوق → الجدول يعرض تفاصيل الفئة دي بس، وشارة الفئة بتظهر مع زر × لمسحها.",
+                "صف <b>الإجمالي</b> تحت بيتحدّث حسب الفلتر الظاهر.",
+            ]},
+            en: { title: "How to read the table", steps: [
+                "<b>Total cost</b>: the <b>Short/Full</b> button by the header toggles the view — short (294.7M · 88.9K) or the full comma-separated number.",
+                "<b>Sort</b>: click any column header (Item / Total / %) to sort asc↔desc; the ▲▼ arrow shows the direction.",
+                "<b>%</b>: the item's share of total cost.",
+                "<b>Filter by category</b>: click a slice in the detailed donut above → the table shows only that category's items, with a chip and × to clear.",
+                "The <b>Total</b> row updates to the current filter.",
+            ]},
+        };
+        pzHelp.wire("detailsHelpBtn", () => {
+            const h = DETAILS_HELP[pzHelp.lang()] || DETAILS_HELP.en;
+            return { title: h.title, items: h.steps };
+        });
+
+        // تعليمات الفلترة بالضغط على الدونات (cross-filter) — نفس الزر على الدونتين
+        const DONUT_HELP = {
+            ar: { title: "الفلترة بالضغط على الرسمة", steps: [
+                "اضغط على <b>أي قسم</b> في الدونات → الصفحة تتفلتر على الفئة دي (إجمالي التكلفة + الجداول + الرسوم + التايم-لاين).",
+                "القسم المختار يفضل بلونه والباقي يبهت، وتظهر <b>شارة</b> باسم الفئة فوق.",
+                "لإلغاء الفلتر: اضغط <b>نفس القسم</b> تاني · أو اضغط <b>فراغ</b> الرسمة · أو <b>×</b> في الشارة.",
+                "الفلتر بيمسّ بُعد الفئة بس — قيمة التعاقد/التواريخ/الخريطة مابتتأثرش.",
+                "قائمة الفئات جنب الرسمة: استخدم <b>السهمين ▲▼</b> فوق وتحت للتنقّل (بدل السكرول).",
+            ]},
+            en: { title: "Filter by clicking the chart", steps: [
+                "Click <b>any slice</b> in the donut → the page filters to that category (total cost + tables + charts + timeline).",
+                "The selected slice keeps its color, the rest dim, and a <b>chip</b> with the category name appears.",
+                "To clear: click the <b>same slice</b> again · click <b>empty</b> chart area · or the <b>×</b> on the chip.",
+                "Only the category dimension is affected — contract value/dates/map stay unchanged.",
+                "Category list beside the chart: use the <b>▲▼ arrows</b> (top/bottom) to navigate instead of scrolling.",
+            ]},
+        };
+        // تعليمات قراءة جدول «التكلفة حسب البنود الرئيسية»
+        const ITEMS_HELP = {
+            ar: { title: "طريقة قراءة الجدول", steps: [
+                "<b>إجمالي التكلفة</b>: زر <b>مختصر/كامل</b> جنب العنوان يبدّل العرض — مختصر (294.7M) أو الرقم الكامل بالكوما.",
+                "الشريط الخفيف <b>ورا الرقم</b> = حصة البند بصريًا (كل ما زاد كل ما البند أكبر).",
+                "<b>ترتيب</b>: اضغط رأس أي عمود (النوع / إجمالي التكلفة / النسبة) للترتيب تصاعدي↔تنازلي (سهم ▲▼).",
+                "<b>النسبة</b>: حصة البند من إجمالي التكاليف.",
+                "<b>فلترة بالفئة</b>: اضغط قسم في دونات «توزيع التكلفة» → الجدول يعرض الفئة دي بس، وشارة مع × للمسح.",
+                "صف <b>الإجمالي العام</b> تحت بيتحدّث حسب الفلتر.",
+            ]},
+            en: { title: "How to read the table", steps: [
+                "<b>Total cost</b>: the <b>Short/Full</b> button by the header toggles the view — short (294.7M) or the full comma number.",
+                "The light bar <b>behind the number</b> = the item's share visually (bigger = larger item).",
+                "<b>Sort</b>: click any column header (Type / Total / %) to sort asc↔desc (▲▼).",
+                "<b>%</b>: the item's share of total cost.",
+                "<b>Filter by category</b>: click a slice in the donut → the table shows only that category, with a chip and × to clear.",
+                "The <b>Grand total</b> row updates to the current filter.",
+            ]},
+        };
+        pzHelp.wire("itemsHelpBtn", () => { const h = ITEMS_HELP[pzHelp.lang()] || ITEMS_HELP.en; return { title: h.title, items: h.steps }; });
+
+        const _donutHelp = () => { const h = DONUT_HELP[pzHelp.lang()] || DONUT_HELP.en; return { title: h.title, items: h.steps }; };
+        pzHelp.wire("donutHelpBtn", _donutHelp);
+        pzHelp.wire("donut4HelpBtn", _donutHelp);
+        pzHelp.wire("pieHelpBtn", _donutHelp);
+
+        // على الموبايل: زر التحديث (↻) يقعد جنب زر الإشعارات في البار العلوي عشان
+        // البار الأخضر ياخد ارتفاع أقل. يرجع مكانه الأصلي بين الفلاتر على الديسكتوب.
+        (function () {
+            const btn = document.getElementById("resetFiltersBtn");
+            const actions = document.querySelector(".header-actions");
+            const bell = document.getElementById("alertsBellBtn");
+            if (!btn || !actions || !bell) return;
+            const homeParent = btn.parentNode;
+            const homeNext = btn.nextSibling;                 // مكانه الأصلي بين الفلاتر
+            const mq = window.matchMedia("(max-width: 768px)");
+            function place() {
+                if (mq.matches) {
+                    if (btn.parentNode !== actions) actions.insertBefore(btn, bell);
+                } else if (btn.parentNode !== homeParent) {
+                    homeParent.insertBefore(btn, homeNext);
+                }
+            }
+            place();
+            mq.addEventListener("change", place);
+        })();
+
+        // «البيانات حتى» بقى مكوّن تلقائي (data-pz-datadate) — مفيش init هنا.
+
+        // الهيدر ثابت (position:fixed) وارتفاعه بيتغيّر حسب المحتوى/اللغة/الالتفاف —
+        // نظبّط بداية المحتوى تحته بارتفاعه الحقيقي عشان الكروت متتغطّاش (بدل رقم ثابت).
+        (function () {
+            var hdr = document.querySelector(".app-header");
+            var content = document.querySelector(".app-content");
+            if (!hdr || !content) return;
+            function sync() { content.style.marginTop = (hdr.offsetHeight + 6) + "px"; }
+            sync();
+            window.addEventListener("resize", sync);
+            if (window.ResizeObserver) new ResizeObserver(sync).observe(hdr);
+        })();
+    </script>
+{% endblock %}

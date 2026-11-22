@@ -10,3 +10,7 @@ pymysql
 
 # Production WSGI server (بدل خادم التطوير app.run)
 waitress
+
+# ضغط الردود + كاش (استبدال gzip/كاش يدوي)
+flask-compress
+flask-caching

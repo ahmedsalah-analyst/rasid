@@ -1,0 +1,172 @@
+"""
+Fixtures لاختبارات الفرونت (E2E) — بتشغّل نسخة منفصلة من التطبيق على قاعدة بيانات
+اختبار مؤقتة (project_costing_test) بتتعمل وتتمسح تلقائياً، عشان الاختبارات
+ماتلمسش الداتا الحقيقية إطلاقاً.
+
+بتتشغّل بس لما E2E=1 (عشان ماتبطّأش الـ pytest العادي)، ومحتاجة:
+  - متغيرات اتصال الداتابيز (PZ_DB_*) موجودة
+  - playwright متثبّت
+
+التشغيل:  E2E=1 pytest tests/e2e
+"""
+import os
+import socket
+import subprocess
+import sys
+import time
+
+import pytest
+
+WEB_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+TEST_DB = "project_costing_test"
+ADMIN_PANEL_PW = "e2eAdminPanel123"   # باسورد لوحة الأدمن في بيئة الاختبار
+# جداول ننسخ هيكلها للـ test db (بدون بيانات) — كفاية للدخول وعرض الواجهات
+_COPY_TABLES = ["app_users", "audit_log", "schema_migrations", "data", "المشاريع", "dimdate", "التحليل النهائي"]
+
+
+def _free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def _wait_until_up(url, timeout=40):
+    import urllib.request
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=2) as r:
+                if r.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.5)
+    return False
+
+
+@pytest.fixture(scope="session")
+def live_server():
+    if os.environ.get("E2E") != "1":
+        pytest.skip("اختبارات E2E متعطّلة — شغّلها بـ E2E=1")
+    try:
+        import playwright  # noqa: F401
+    except ImportError:
+        pytest.skip("playwright مش متثبّت")
+
+    sys.path.insert(0, WEB_DIR)
+    import config
+    engine = config.get_engine()
+    if engine is None:
+        pytest.skip("مفيش اتصال بقاعدة البيانات (متغيرات PZ_DB_* ناقصة؟)")
+
+    src_db = config.DEFAULT_DATABASE_NAME
+    import bcrypt
+    admin_pass = "e2eTestPass123"
+    pw_hash = bcrypt.hashpw(admin_pass.encode(), bcrypt.gensalt()).decode()
+
+    # 1) إنشاء قاعدة اختبار نظيفة + نسخ هياكل الجداول + مستخدم اختبار
+    with engine.begin() as c:
+        c.exec_driver_sql(f"DROP DATABASE IF EXISTS `{TEST_DB}`")
+        c.exec_driver_sql(f"CREATE DATABASE `{TEST_DB}` CHARACTER SET utf8mb4")
+        for t in _COPY_TABLES:
+            try:
+                c.exec_driver_sql(f"CREATE TABLE `{TEST_DB}`.`{t}` LIKE `{src_db}`.`{t}`")
+            except Exception:
+                pass  # جدول مش موجود في الأصل — نتخطاه
+        c.exec_driver_sql(
+            f"INSERT INTO `{TEST_DB}`.app_users (Username, Name, Password_Hash, permissions, allowed_tables) "
+            "VALUES ('e2e_admin', 'E2E Admin', %s, 'admin', '')", (pw_hash,)
+        )
+        # جدول رفع بسيط للاختبار الحقيقي (رفع→فحص→إدخال) + trigger يكتب audit_log بنفس نمط prod
+        c.exec_driver_sql(f"DROP TABLE IF EXISTS `{TEST_DB}`.`_e2e_upload`")
+        c.exec_driver_sql(
+            f"CREATE TABLE `{TEST_DB}`.`_e2e_upload` ("
+            "`code` VARCHAR(50) NOT NULL, `name` VARCHAR(200) NULL, "
+            "`amount` DECIMAL(18,2) NULL, `is_deleted` TINYINT NOT NULL DEFAULT 0, "
+            "PRIMARY KEY (`code`)) CHARACTER SET utf8mb4"
+        )
+    # الـ trigger محتاج SUPER (الـ binlog شغّال) — اليوزر المقفول من 2026-09 مالوش الصلاحية دي،
+    # فبنتخطاه زي نسخ triggers الإنتاج تحت (الرفع نفسه بيكتب أوديت 'app' من غيره)
+    try:
+        with engine.begin() as c:
+            c.exec_driver_sql(
+                f"CREATE TRIGGER `{TEST_DB}`.`_e2e_upload_ins` AFTER INSERT ON `{TEST_DB}`.`_e2e_upload` "
+                "FOR EACH ROW INSERT INTO audit_log "
+                "(source, batch_id, table_name, operation, pk_value, changes, user_id, changed_by, ip_address, changed_at) "
+                "VALUES ('trigger', @app_batch, '_e2e_upload', 'INSERT', CAST(NEW.`code` AS CHAR), "
+                "JSON_OBJECT('code', JSON_OBJECT('old', NULL, 'new', NEW.`code`), "
+                "'name', JSON_OBJECT('old', NULL, 'new', NEW.`name`), "
+                "'amount', JSON_OBJECT('old', NULL, 'new', NEW.`amount`)), "
+                "@app_user_id, COALESCE(@app_user, CONCAT('direct:', SUBSTRING_INDEX(CURRENT_USER(), '@', 1))), @app_ip, NOW())"
+            )
+    except Exception:
+        pass
+
+    # نسخ triggers الإنتاج للجداول المنسوخة (نفس سلوك prod تمامًا — كلها بتكتب audit_log) — (ب)
+    try:
+        with engine.connect() as cr:
+            all_trg = cr.exec_driver_sql(
+                "SELECT TRIGGER_NAME, EVENT_MANIPULATION, ACTION_TIMING, EVENT_OBJECT_TABLE, ACTION_STATEMENT "
+                "FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = %s", (src_db,)
+            ).fetchall()
+        for name, evt, timing, tbl, stmt in all_trg:
+            if tbl not in _COPY_TABLES:
+                continue   # الجدول نفسه مش منسوخ للـtest DB
+            try:
+                with engine.begin() as ct:
+                    ct.exec_driver_sql(f"DROP TRIGGER IF EXISTS `{TEST_DB}`.`{name}`")
+                    ct.exec_driver_sql(
+                        f"CREATE TRIGGER `{TEST_DB}`.`{name}` {timing} {evt} "
+                        f"ON `{TEST_DB}`.`{tbl}` FOR EACH ROW {stmt}"
+                    )
+            except Exception:
+                pass   # trigger مايتنسخش (تبعية ناقصة مثلاً) — نتخطاه بدون ما نكسر الجلسة
+    except Exception:
+        pass
+
+    # 2) تشغيل التطبيق على القاعدة الاختبارية في process منفصل
+    port = _free_port()
+    env = dict(os.environ)
+    env["PZ_DB_DATABASE"] = TEST_DB
+    env["PORT"] = str(port)
+    env["FLASK_HTTPS"] = "0"          # عشان الكوكي تشتغل على http في الاختبار
+    env["RATELIMIT_STORAGE_URI"] = "memory://"
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["ADMIN_PANEL_PASSWORD"] = ADMIN_PANEL_PW   # باسورد لوحة الأدمن معروف للاختبار (بدل ملف الـhash المحلي)
+    proc = subprocess.Popen(
+        [sys.executable, "serve.py"], cwd=WEB_DIR, env=env,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    base_url = f"http://127.0.0.1:{port}"
+    try:
+        if not _wait_until_up(base_url + "/api/db-status", 40):
+            raise RuntimeError("سيرفر الاختبار مقامش في الوقت المحدد")
+
+        yield {
+            "url": base_url,
+            "admin_user": "e2e_admin",
+            "admin_pass": admin_pass,
+            "admin_panel_pw": ADMIN_PANEL_PW,
+        }
+    finally:
+        # 3) تنظيف: إيقاف السيرفر + مسح قاعدة الاختبار
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        with engine.begin() as c:
+            c.exec_driver_sql(f"DROP DATABASE IF EXISTS `{TEST_DB}`")
+
+
+@pytest.fixture()
+def page(live_server):
+    """صفحة Playwright جاهزة (context جديد لكل اختبار)."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context()
+        pg = ctx.new_page()
+        yield pg
+        browser.close()

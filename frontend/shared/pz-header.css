@@ -1,0 +1,53 @@
+/* ===== pz-header : الهيدر الأخضر الموحّد =====
+   البنية:
+     <header class="pz-header">
+       <div class="pz-header-brand">
+         <img class="pz-header-logo" src="…">
+         <div><h1>العنوان</h1><div class="sub">وصف</div></div>
+       </div>
+       … (فلاتر اختيارية في النص) …
+       <div class="pz-header-actions"> أزرار pz-btn </div>
+     </header>
+   مكان الهيدر (fixed…) و محتوى الفلاتر يفضلوا CSS الصفحة. */
+
+.pz-header{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;direction:ltr;
+  background:var(--primary-green,#074237);color:#fff;padding:12px 22px;min-height:66px;
+  box-shadow:0 4px 12px rgba(7,66,55,.25);
+}
+.pz-header-brand{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.pz-header-logo{width:42px;height:42px;flex-shrink:0;aspect-ratio:1;border-radius:12px;object-fit:contain}
+.pz-header h1{margin:0;font-size:1.2rem;font-weight:800;color:#fff;display:flex;align-items:center;gap:10px;letter-spacing:-.3px;white-space:nowrap}
+.pz-header .sub{font-size:.72rem;color:rgba(255,255,255,.8);margin-top:2px;font-weight:600;white-space:nowrap}
+/* السلوت الأوسط (فلاتر اختيارية) */
+.pz-header-mid{display:flex;align-items:flex-end;gap:12px;flex:1;justify-content:center;flex-wrap:wrap;padding:0 16px;min-width:0}
+.pz-header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+/* نسخة مثبّتة أعلى الصفحة (cost) — الصفحة بتحط padding-top على المحتوى */
+.pz-header.is-fixed{position:fixed;top:0;left:0;right:0;z-index:100}
+
+/* غلاف فلتر موحّد في الهيدر: label أبيض صغير + الكنترول تحته (الكنترول نفسه من pz-select) */
+.pz-filter{display:flex;flex-direction:column;gap:4px;direction:ltr;min-width:0}
+.pz-filter > label{display:block;text-align:left;white-space:nowrap;padding-inline-start:2px;
+  font-size:10px;font-weight:700;letter-spacing:.5px;color:rgba(255,255,255,.85)}
+/* شريط فلاتر الهيدر الموحّد (بديل تكراره في كل تقرير) */
+.head-filters{display:flex;align-items:flex-end;gap:12px;flex:1;justify-content:center;flex-wrap:wrap;direction:ltr;padding:0 16px;min-width:0}
+.slicer{position:relative}
+
+/* ===== طي الهيدر على الموبايل (السلوك في pz-header.js) ===== */
+.pzh-show,.pzh-hide{display:none}                       /* الديسكتوب: الزرّين مخفيين */
+@media (max-width:768px){
+  .pz-header{position:relative}                          /* مرساة للسان الإخفاء (cost sticky بيغلبها ويفضل sticky) */
+  /* لسان الإخفاء — تبّة صغيرة معلّقة أسفل الهيدر، سهم لأعلى */
+  .pzh-hide{display:flex;align-items:center;justify-content:center;
+    position:absolute;bottom:-13px;left:50%;transform:translateX(-50%);
+    width:54px;height:22px;border:none;border-radius:0 0 12px 12px;cursor:pointer;
+    background:var(--primary-green,#074237);color:#fff;font-size:.8rem;line-height:1;
+    box-shadow:0 3px 8px rgba(7,66,55,.4);z-index:5}
+  /* مطوي: الهيدر يختفي (واللسان معاه)، ويظهر الزر العائم بس */
+  body.pzh-collapsed .pz-header{display:none}
+  body.pzh-collapsed .pzh-show{display:flex;align-items:center;justify-content:center;
+    position:fixed;top:6px;left:50%;transform:translateX(-50%);
+    width:56px;height:26px;border:none;border-radius:0 0 13px 13px;cursor:pointer;
+    background:var(--primary-green,#074237);color:#fff;font-size:.85rem;line-height:1;
+    box-shadow:0 5px 14px rgba(7,66,55,.5);z-index:200}
+}

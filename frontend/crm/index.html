@@ -1,0 +1,296 @@
+{% extends "_partials/_base.html" %}
+{% block html_attrs %} data-theme="light"{% endblock %}
+{% block head %}
+<title>CRM — علاقات العملاء والمقاولين</title>
+<link rel="icon" type="image/png" href="/img/logo.PNG">
+{{ css("tokens", "/vendor/fontawesome/all.min.css") }}
+{{ js("theme", "brand", "pz-format") }}
+{{ jsd("pz-header") }}
+{{ css("pz-header", "pz-search") }}
+<style>
+  /* الألوان الـ8 القانونية من tokens.css — هنا الخاص بالصفحة بس */
+  :root{
+    --surface2:#f6f9f7; --brand:#0d4a3e; --band2:#0a3529; --teal:#14887a; --r:14px;
+  }
+  :root[data-theme="dark"]{
+    --surface2:#131d19; --brand:#0d4a3e; --band2:#071d17; --teal:#1aa593;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Tajawal','Segoe UI',Tahoma,sans-serif;background:var(--bg-body);color:var(--text-main);padding-bottom:74px;}
+  /* الهوية (لون/ظل/حدود/دارك) من pz-footer المشترك — هنا الـlayout بس */
+  .crm-footer{position:fixed;left:0;right:0;bottom:0;z-index:100;direction:ltr;
+    display:flex;align-items:center;justify-content:center;padding:9px 20px 11px;}
+  /* الهيدر من pz-header */
+
+
+  .wrap{max-width:1400px;margin:0 auto;padding:18px 16px 40px;}
+  /* seg في فوتر داكن — pz-tabbar on-dark (active برتقالي) */
+  .seg{display:inline-flex;background:rgba(0,0,0,.15);border-radius:25px;padding:5px;gap:6px;}
+  .seg .pz-tab{border-radius:20px;padding:9px 26px;font-size:14px}
+  .searchbar{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap;}
+  .searchbar select{flex:1;min-width:260px;padding:11px 14px;border:1px solid var(--border-color);border-radius:10px;
+    background:var(--bg-card);color:var(--text-main);font-family:inherit;font-size:14px;font-weight:600;}
+  .searchbar .cnt{font-size:13px;font-weight:800;color:var(--brand);background:var(--bg-card);
+    border:1px solid var(--border-color);border-radius:999px;padding:6px 14px;white-space:nowrap;}
+
+  /* .empty من pz-empty (tokens) — هامش علوي بس */
+  .empty{margin-top:40px;}
+
+  /* profile */
+  .profile{margin-top:18px;display:none;}
+  .profile.show{display:block;}
+  .pcard{background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:18px 20px;margin-bottom:16px;}
+  .phead{display:flex;align-items:center;gap:14px;}
+  .pavatar{width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,var(--brand),var(--teal));
+    color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;flex-shrink:0;}
+  .pname{font-size:19px;font-weight:800;}
+  .pmeta{font-size:12.5px;color:var(--text-muted);font-weight:600;margin-top:2px;}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px;}
+  /* شكل الكارت موحّد من pz-kpi — سبنا الشبكة (.kpis) بس */
+
+  .sec-title{font-size:14px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;gap:8px;}
+  .twrap{overflow-x:auto;border:1px solid var(--border-color);border-radius:12px;}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;white-space:nowrap;}
+  th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--border-color);}
+  thead th{background:var(--primary-green);color:#fff;font-weight:800;position:sticky;top:0;}
+  tbody tr:hover{background:var(--surface2);}
+  td.num{font-variant-numeric:tabular-nums;font-weight:700;}
+  .badge{font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;border:1px solid var(--border-color);}
+  .tempty{padding:20px;text-align:center;color:var(--text-muted);}
+  .loading{text-align:center;color:var(--text-muted);padding:30px;}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+</style>
+    {{ css("pz-select", "pz-table", "pz-btn", "pz-kpi", "pz-tabbar", "pz-footer") }}
+    {{ jsd("pz-table", "pz-select", "pz-export") }}
+{% endblock %}
+{% block body %}
+<header class="pz-header">
+  <div class="pz-header-brand">
+    <div>
+      <h1><span id="tTitle">علاقات العملاء والمقاولين</span></h1>
+      <div class="sub" id="tSub">بحث وبروفايل تفصيلي — عرض فقط</div>
+    </div>
+  </div>
+  <div class="pz-header-actions">
+    <button class="pz-btn round on-dark" id="crmExcel" title="تصدير Excel" disabled><i class="fa-solid fa-file-excel"></i></button>
+    <button class="pz-btn round on-dark" id="crmPdf" title="طباعة / PDF" disabled><i class="fa-solid fa-file-pdf"></i></button>
+    <button class="pz-btn round on-dark" id="langToggleBtn" title="AR / EN"><i class="fa-solid fa-globe"></i></button>
+    <button class="pz-btn round on-dark" id="themeToggleBtn" title="مظهر الموقع"><i class="fa-solid fa-palette"></i></button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="searchbar">
+    <select id="entSelect"><option value="">— اختر —</option></select>
+    <span class="cnt" id="entCount"></span>
+  </div>
+
+  <div class="empty pz-empty" id="emptyBox">
+    <i class="fa-solid fa-magnifying-glass emo"></i>
+    <div id="tPick">اختر عميل أو مقاول من القائمة لعرض بروفايله الكامل</div>
+  </div>
+
+  <div class="profile" id="profile"></div>
+</div>
+
+<footer class="crm-footer pz-footer">
+  <div class="seg pz-tabbar on-dark">
+    <button id="segCust" class="pz-tab active" data-kind="customers"><i class="fa-solid fa-user"></i> <span id="tCust">العملاء</span></button>
+    <button id="segSub" class="pz-tab" data-kind="subcontractors"><i class="fa-solid fa-helmet-safety"></i> <span id="tSub2">مقاولو الباطن</span></button>
+  </div>
+</footer>
+
+<script>
+let kind='customers', lang=localStorage.getItem('pz_lang')||'ar', listCache={};
+const T={
+  ar:{title:'علاقات العملاء والمقاولين',sub:'بحث وبروفايل تفصيلي — عرض فقط',cust:'العملاء',sub2:'مقاولو الباطن',
+    pick:'اختر عميل أو مقاول من القائمة لعرض بروفايله الكامل',choose:'— اختر —',count:n=>`${n} سجل`,
+    projects:'عدد المشاريع',contractVal:'إجمالي قيمة العقود',vos:'إجمالي أوامر التغيير',
+    submitted:'مستخلصات مقدّمة',underReview:'تحت الاعتماد',approved:'معتمد',collected:'التحصيلات',
+    items:'عدد البنود',invoices:'عدد المستخلصات',totalWithTax:'الإجمالي شامل الضريبة',avgProgress:'متوسط الإنجاز',
+    projList:'المشاريع',invList:'المستخلصات',itemsList:'بنود مقاولات الباطن',spec:'التخصص',role:'دور '+window.PZ_BRAND,
+    cName:'المشروع',cStatus:'الحالة',cArea:'المنطقة',cContract:'قيمة العقد',cVos:'أوامر تغيير',
+    cAbstract:'رقم المستخلص',cDate:'التاريخ',cUnder:'تحت الاعتماد',cAppr:'معتمد',cColl:'تحصيلات',
+    sDate:'التاريخ',sInv:'مستخلص',sProject:'المشروع',sAct:'النشاط',sItem:'البند',sQty:'الكمية',sPrice:'السعر',
+    sContract:'قيمة العقد',sProg:'الإنجاز %',sTotal:'شامل الضريبة',noRows:'مفيش بيانات',loading:'جاري التحميل…'},
+  en:{title:'Customer & Contractor Relations',sub:'Search & detailed profile — read only',cust:'Customers',sub2:'Subcontractors',
+    pick:'Pick a customer or contractor to view the full profile',choose:'— Select —',count:n=>`${n} records`,
+    projects:'Projects',contractVal:'Total Contracts',vos:'Total V.Os',
+    submitted:'Statements',underReview:'Under Review',approved:'Approved',collected:'Collected',
+    items:'Line Items',invoices:'Statements',totalWithTax:'Total incl. Tax',avgProgress:'Avg Progress',
+    projList:'Projects',invList:'Statements',itemsList:'Subcontract Items',spec:'Specialty',role:window.PZ_BRAND+' Role',
+    cName:'Project',cStatus:'Status',cArea:'Area',cContract:'Contract',cVos:'V.Os',
+    cAbstract:'Abstract#',cDate:'Date',cUnder:'Under Review',cAppr:'Approved',cColl:'Collected',
+    sDate:'Date',sInv:'Stmt',sProject:'Project',sAct:'Activity',sItem:'Item',sQty:'Qty',sPrice:'Price',
+    sContract:'Contract',sProg:'Progress %',sTotal:'incl. Tax',noRows:'No data',loading:'Loading…'}
+};
+const L=()=>T[lang];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=v=>{const n=Number(v)||0;return n.toLocaleString(lang==='en'?'en-US':'ar-EG',{maximumFractionDigits:0});};
+const fd=v=>{if(v==null||v==='')return '';return window.PZFmt?PZFmt.date(v):String(v);};   // تاريخ يوم/شهر/سنة موحّد
+const pct=v=>((Number(v)||0)).toLocaleString(undefined,{maximumFractionDigits:1})+'%';
+
+function applyLang(){
+  document.documentElement.lang=lang;   // الاتجاه ثابت RTL — مايتقلبش مع اللغة (مرحلة 1)
+  const l=L();
+  $('tTitle').textContent=l.title; $('tSub').textContent=l.sub; $('tCust').textContent=l.cust;
+  $('tSub2').textContent=l.sub2; $('tPick').textContent=l.pick;
+  loadList(); // يعيد القائمة باللغة (والبروفايل لو مفتوح)
+}
+$('langToggleBtn').onclick=()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('pz_lang',lang);applyLang();};
+
+// theme (موحّد من pzTheme)
+pzTheme.wire('themeToggleBtn');
+
+// segmented
+$('segCust').onclick=()=>switchKind('customers');
+$('segSub').onclick=()=>switchKind('subcontractors');
+function switchKind(k){
+  kind=k;
+  $('segCust').classList.toggle('active',k==='customers');
+  $('segSub').classList.toggle('active',k==='subcontractors');
+  $('profile').classList.remove('show'); $('emptyBox').style.display='';
+  loadList();
+}
+
+async function loadList(){
+  const l=L();
+  $('entSelect').innerHTML=`<option value="">${l.choose}</option>`;
+  $('entCount').textContent='';
+  try{
+    const d=await (await fetch(`/api/crm/${kind}`)).json();
+    if(!d.success){$('entCount').textContent=d.message||'خطأ';return;}
+    listCache[kind]=d.items;
+    const opts=d.items.map(it=>{
+      const val=kind==='customers'?esc(it.name):esc(it.code);
+      const label=kind==='customers'
+        ? `${esc(it.name)}  ·  ${it.projects} ${lang==='en'?'proj':'مشروع'}`
+        : `${esc(it.name)}${it.spec?' · '+esc(it.spec):''}  ·  ${it.projects} ${lang==='en'?'proj':'مشروع'}`;
+      return `<option value="${val}">${label}</option>`;
+    }).join('');
+    $('entSelect').innerHTML=`<option value="">${l.choose}</option>`+opts;
+    $('entCount').textContent=l.count(d.items.length);
+  }catch(_){$('entCount').textContent='خطأ في الاتصال';}
+}
+$('entSelect').onchange=e=>{
+  const v=e.target.value;
+  if(!v){$('profile').classList.remove('show');$('emptyBox').style.display='';return;}
+  kind==='customers'?loadCustomer(v):loadSub(v);
+};
+
+function kpiCard(lbl,val,accent){return `<div class="kpi pz-kpi${accent?' accent c-orange':''}"><div class="lbl">${lbl}</div><div class="val">${val}</div></div>`;}
+function tableEmpty(l){return `<div class="tempty">${l.noRows}</div>`;}
+
+async function loadSub(code){
+  const l=L(); showLoading();
+  try{
+    const d=await (await fetch(`/api/crm/subcontractor?code=${encodeURIComponent(code)}`)).json();
+    if(!d.success){showEmptyMsg(d.message);return;}
+    const h=d.head,k=d.kpi;
+    const kpis=[
+      kpiCard(l.projects,money(k.projects)), kpiCard(l.items,money(k.items)),
+      kpiCard(l.invoices,money(k.invoices)), kpiCard(l.contractVal,money(k.contractVal),1),
+      kpiCard(l.totalWithTax,money(k.totalWithTax),1), kpiCard(l.avgProgress,pct(k.avgProgress)),
+    ].join('');
+    const rows=d.rows.length? d.rows.map(r=>`<tr>
+      <td>${esc(fd(r.date))}</td><td>${esc(r.invoice||'')}</td><td>${esc(r.project||'')}</td>
+      <td>${esc(r.activity||'')}</td><td>${esc(r.item||'')}</td>
+      <td class="num">${money(r.qty)}</td><td class="num">${money(r.price)}</td>
+      <td class="num">${money(r.contractVal)}</td><td class="num">${pct(r.progress)}</td>
+      <td class="num">${money(r.totalWithTax)}</td></tr>`).join('') : '';
+    const _sum=(k)=>d.rows.reduce((a,r)=>a+(+r[k]||0),0);
+    const rowsFoot=d.rows.length?`<tfoot><tr><td>${lang==='ar'?'الإجمالي':'Total'}</td><td></td><td></td><td></td><td></td>`+
+      `<td class="num">${money(_sum('qty'))}</td><td></td><td class="num">${money(_sum('contractVal'))}</td>`+
+      `<td></td><td class="num">${money(_sum('totalWithTax'))}</td></tr></tfoot>`:'';
+    $('profile').innerHTML=`
+      <div class="pcard">
+        <div class="phead"><div class="pavatar">${esc((h.name||'?').trim().charAt(0))}</div>
+          <div><div class="pname">${esc(h.name||'')}</div>
+          <div class="pmeta">${l.spec}: ${esc(h.spec||'—')} · #${esc(h.code)}</div></div></div>
+        <div class="kpis">${kpis}</div>
+      </div>
+      <div class="pcard">
+        <div class="sec-title">📋 ${l.itemsList}</div>
+        <div class="twrap"><table class="pz-table pz-zebra" data-sortable data-search><thead><tr>
+          <th>${l.sDate}</th><th>${l.sInv}</th><th>${l.sProject}</th><th>${l.sAct}</th><th>${l.sItem}</th>
+          <th>${l.sQty}</th><th>${l.sPrice}</th><th>${l.sContract}</th><th>${l.sProg}</th><th>${l.sTotal}</th>
+        </tr></thead><tbody>${rows}</tbody>${rowsFoot}</table>${d.rows.length?'':tableEmpty(l)}</div>
+      </div>`;
+    showProfile();
+  }catch(_){showEmptyMsg('خطأ في الاتصال');}
+}
+
+async function loadCustomer(name){
+  const l=L(); showLoading();
+  try{
+    const d=await (await fetch(`/api/crm/customer?name=${encodeURIComponent(name)}`)).json();
+    if(!d.success){showEmptyMsg(d.message);return;}
+    const k=d.kpi;
+    const kpis=[
+      kpiCard(l.projects,money(k.projects)), kpiCard(l.contractVal,money(k.contractVal),1),
+      kpiCard(l.vos,money(k.vos)), kpiCard(l.submitted,money(k.submitted)),
+      kpiCard(l.underReview,money(k.underReview),1), kpiCard(l.approved,money(k.approved),1),
+      kpiCard(l.collected,money(k.collected),1),
+    ].join('');
+    const _lbl=lang==='ar'?'الإجمالي':'Total';
+    const projRows=d.projects.map(p=>`<tr>
+      <td>${esc(p.code)}</td><td>${esc(p.name||'')}</td>
+      <td><span class="badge">${esc(p.status||'')}</span></td><td>${esc(p.area||'')}</td>
+      <td class="num">${money(p.totalContract)}</td><td class="num">${money(p.vos)}</td></tr>`).join('');
+    const _psum=(k)=>d.projects.reduce((a,p)=>a+(+p[k]||0),0);
+    const projFoot=d.projects.length?`<tfoot><tr><td>${_lbl}</td><td></td><td></td><td></td>`+
+      `<td class="num">${money(_psum('totalContract'))}</td><td class="num">${money(_psum('vos'))}</td></tr></tfoot>`:'';
+    const invRows=d.invoices.length? d.invoices.map(v=>`<tr>
+      <td>${esc(v.project||v.code)}</td><td>${esc(v.abstractNo||'')}</td><td>${esc(fd(v.submitted))}</td>
+      <td class="num">${money(v.underReview)}</td><td class="num">${money(v.approved)}</td>
+      <td class="num">${money(v.collected)}</td></tr>`).join('') : '';
+    const _isum=(k)=>d.invoices.reduce((a,v)=>a+(+v[k]||0),0);
+    const invFoot=d.invoices.length?`<tfoot><tr><td>${_lbl}</td><td></td><td></td>`+
+      `<td class="num">${money(_isum('underReview'))}</td><td class="num">${money(_isum('approved'))}</td>`+
+      `<td class="num">${money(_isum('collected'))}</td></tr></tfoot>`:'';
+    $('profile').innerHTML=`
+      <div class="pcard">
+        <div class="phead"><div class="pavatar">${esc((name||'?').trim().charAt(0))}</div>
+          <div><div class="pname">${esc(name)}</div>
+          <div class="pmeta">${l.role}: ${esc(d.role||'—')}</div></div></div>
+        <div class="kpis">${kpis}</div>
+      </div>
+      <div class="pcard">
+        <div class="sec-title">🏢 ${l.projList}</div>
+        <div class="twrap"><table class="pz-table pz-zebra" data-sortable data-search><thead><tr>
+          <th>#</th><th>${l.cName}</th><th>${l.cStatus}</th><th>${l.cArea}</th><th>${l.cContract}</th><th>${l.cVos}</th>
+        </tr></thead><tbody>${projRows}</tbody>${projFoot}</table></div>
+      </div>
+      <div class="pcard">
+        <div class="sec-title">🧾 ${l.invList}</div>
+        <div class="twrap"><table class="pz-table pz-zebra" data-sortable data-search><thead><tr>
+          <th>${l.cName}</th><th>${l.cAbstract}</th><th>${l.cDate}</th>
+          <th>${l.cUnder}</th><th>${l.cAppr}</th><th>${l.cColl}</th>
+        </tr></thead><tbody>${invRows}</tbody>${invFoot}</table>${d.invoices.length?'':tableEmpty(l)}</div>
+      </div>`;
+    showProfile();
+  }catch(_){showEmptyMsg('خطأ في الاتصال');}
+}
+
+function showLoading(){$('emptyBox').style.display='none';$('profile').classList.add('show');$('profile').innerHTML=`<div class="loading">${L().loading}</div>`;_crmExportOff();}
+function showProfile(){$('emptyBox').style.display='none';$('profile').classList.add('show');_crmExportOn();}
+function showEmptyMsg(m){$('profile').classList.remove('show');$('emptyBox').style.display='';$('tPick').textContent=m||L().pick;_crmExportOff();}
+
+// ── تصدير البروفايل (كل جداوله): Excel = ورقة لكل جدول · PDF = طباعة الكل ──
+function _crmExportOn(){const b1=$('crmExcel'),b2=$('crmPdf');const has=document.querySelectorAll('#profile table.pz-table').length>0;if(b1)b1.disabled=!has;if(b2)b2.disabled=!has;}
+function _crmExportOff(){if($('crmExcel'))$('crmExcel').disabled=true;if($('crmPdf'))$('crmPdf').disabled=true;}
+function _crmTables(){
+  return [].slice.call(document.querySelectorAll('#profile table.pz-table')).map((t,i)=>{
+    const card=t.closest('.pcard');const st=card?card.querySelector('.sec-title'):null;
+    const name=(st?st.textContent:('جدول '+(i+1))).replace(/[^\p{L}\p{N} ]/gu,'').trim()||('جدول '+(i+1));
+    return {table:t,sheet:name.slice(0,28),title:name};
+  });
+}
+function _crmName(){const s=$('entSelect');return (s&&s.value)?s.value:(lang==='ar'?'بروفايل':'profile');}
+$('crmExcel').addEventListener('click',()=>{if(window.PZExport)PZExport.xlsxSheets(_crmTables(),{filename:_crmName()});});
+$('crmPdf').addEventListener('click',()=>{if(window.PZExport)PZExport.printTables(_crmTables(),{title:_crmName()});});
+
+applyLang();
+</script>
+{% endblock %}

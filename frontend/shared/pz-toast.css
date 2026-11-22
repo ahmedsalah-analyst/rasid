@@ -1,0 +1,17 @@
+/* ===== pz-toast : توست موحّد (فوق-يمين، مكدّس، يختفي لوحده) ===== */
+#pz-toast-container{
+  position:fixed;top:20px;right:20px;z-index:4000;
+  display:flex;flex-direction:column;gap:10px;pointer-events:none;
+}
+.pz-toast{
+  min-width:240px;max-width:360px;padding:13px 18px;border-radius:10px;
+  font-family:'Tajawal','Segoe UI',sans-serif;font-size:.92rem;font-weight:600;color:#fff;
+  background:rgba(18,20,34,.95);border-inline-start:4px solid #64748b;
+  box-shadow:0 8px 25px rgba(0,0,0,.45);
+  opacity:0;transform:translateX(120%);transition:opacity .3s ease,transform .3s ease;pointer-events:auto;
+}
+.pz-toast.show{opacity:1;transform:none}
+.pz-toast-ok  {border-inline-start-color:#34d399}
+.pz-toast-info{border-inline-start-color:#00d2ff}
+.pz-toast-warn{border-inline-start-color:#f5b301}
+.pz-toast-err {border-inline-start-color:#ff5b7f}

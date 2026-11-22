@@ -1,0 +1,133 @@
+/* ===== pz-table : هوية جداول موحّدة للموقع كله =====
+   الشكل بيتحط بإضافة class="pz-table". خصائص إضافية بـ modifiers/attributes:
+   .pz-zebra (تبادل ألوان) · data-sortable (ترتيب بالضغط) · tr.pz-top (صف مميّز) */
+:root{
+  --pzt-green:var(--primary-green); --pzt-green2:var(--primary-green2); --pzt-accent:var(--accent-orange);
+  --pzt-mint:#eaf5f1; --pzt-line:#e2e8f0; --pzt-muted:#6b7280; --pzt-ink:#2b3440;
+  --pzt-surface:#ffffff; --pzt-alt:#f7f9fb; --pzt-tfoot:#f1f4f8; --pzt-bar:#2f80c2;
+}
+/* الوضع الداكن */
+@media (prefers-color-scheme:dark){:root:not([data-theme]){
+  --pzt-mint:#14231e; --pzt-line:#26332d; --pzt-muted:#93a19b; --pzt-ink:#e7ede9;
+  --pzt-surface:#16211d; --pzt-alt:#131d19; --pzt-tfoot:#0f1a16; --pzt-bar:#3aa5e6;}}
+:root[data-theme="dark"]{
+  --pzt-mint:#14231e; --pzt-line:#26332d; --pzt-muted:#93a19b; --pzt-ink:#e7ede9;
+  --pzt-surface:#16211d; --pzt-alt:#131d19; --pzt-tfoot:#0f1a16; --pzt-bar:#3aa5e6;}
+/* حاوية بـscroll داخلي (الرأس يفضل ثابت) */
+.pz-table-scroll{overflow:auto;border-radius:10px;position:relative}
+/* الاسكرول موحّد من tokens */
+
+table.pz-table{width:100%;border-collapse:separate;border-spacing:0;font-size:.82rem;
+  font-family:'Tajawal',sans-serif;color:var(--pzt-ink)}
+/* الرأس — أخضر، ثابت وقت الscroll */
+table.pz-table thead th{background:linear-gradient(180deg,var(--pzt-green2),var(--pzt-green));color:#fff;
+  padding:9px 11px;text-align:center;font-weight:700;font-size:.72rem;white-space:nowrap;
+  position:sticky;top:0;z-index:2;border-bottom:2px solid rgba(0,0,0,.08)}
+table.pz-table thead th:first-child{border-start-start-radius:10px}
+table.pz-table thead th:last-child{border-start-end-radius:10px}
+/* الخلايا — متوسّطة، أرقام tabular */
+table.pz-table td{padding:8px 11px;border-bottom:1px solid var(--pzt-line);text-align:center;
+  font-variant-numeric:tabular-nums;vertical-align:middle}
+table.pz-table tbody tr:last-child td{border-bottom:none}
+table.pz-table tbody tr:hover{background:var(--pzt-mint)}
+/* Zebra (اختياري) */
+table.pz-table.pz-zebra tbody tr:nth-child(even){background:var(--pzt-alt)}
+table.pz-table.pz-zebra tbody tr:nth-child(even):hover{background:var(--pzt-mint)}
+/* صف مميّز (الأعلى / المحدّد) */
+table.pz-table tbody tr.pz-top td{background:color-mix(in srgb,var(--pzt-accent) 8%,transparent)}
+table.pz-table tbody tr.pz-top td:first-child{box-shadow:inset 3px 0 0 var(--pzt-accent)}
+table.pz-table tbody tr.pz-sel td{background:color-mix(in srgb,var(--pzt-green) 8%,transparent)}
+/* فوتر إجماليات — بنفس هوية الهيدر (متدرّج + نص أبيض) */
+table.pz-table tfoot td{background:linear-gradient(180deg,var(--pzt-green2),var(--pzt-green));color:#fff;
+  font-weight:900;padding:9px 11px;text-align:center;border-top:2px solid rgba(0,0,0,.08);position:sticky;bottom:0;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* أعمدة قابلة للترتيب */
+table.pz-table thead th[data-k]{cursor:pointer;user-select:none;transition:filter .15s}
+table.pz-table thead th[data-k]:hover{filter:brightness(1.12)}
+table.pz-table thead th .pz-sort-ar{display:inline-block;width:13px;color:#ffd9a8;font-size:.72rem}
+/* صفوف متداخلة (drill) */
+table.pz-table tr.pz-grp{cursor:pointer}
+table.pz-table tr.pz-grp>td{background:var(--pzt-mint);font-weight:800}
+table.pz-table tr.pz-grp .pz-tri{display:inline-block;color:var(--pzt-green);transition:transform .15s;margin-inline-end:5px}
+table.pz-table tr.pz-grp.open .pz-tri{transform:rotate(90deg)}
+table.pz-table tr.pz-sub.hide{display:none}
+table.pz-table tr.pz-sub td:first-child{padding-inline-start:28px;color:var(--pzt-muted)}
+/* تحديد بـcheckbox */
+table.pz-table .pz-ck{width:16px;height:16px;accent-color:var(--pzt-green);cursor:pointer}
+/* حالة فاضية */
+table.pz-table tbody tr.pz-empty td{text-align:center;color:var(--pzt-muted);padding:22px;font-weight:600}
+/* شريط أدوات موحّد فوق الجدول (بحث/تصدير...) */
+.pz-tbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+/* صندوق البحث موحّد من pz-search.css */
+.pz-tbar .pz-count{color:var(--pzt-green);font-weight:800;font-size:.78rem;margin-inline-start:auto}
+/* pager موحّد */
+.pz-pager{display:inline-flex;align-items:center;gap:6px}
+.pz-pager button{width:32px;height:32px;border-radius:8px;border:1px solid var(--pzt-line);background:#fff;
+  color:var(--pzt-green);cursor:pointer;font-weight:800;display:grid;place-items:center;transition:.15s;background:var(--pzt-surface)}
+.pz-pager button:hover:not(:disabled){background:var(--pzt-mint);border-color:var(--pzt-green)}
+.pz-pager button:disabled{opacity:.4;cursor:not-allowed}
+.pz-pager .pz-pinfo{font-size:.76rem;color:var(--pzt-muted);font-weight:700;min-width:64px;text-align:center}
+
+/* ===== فلاتر الأعمدة (data-colfilter): زر القمع + popover موحّد ===== */
+table.pz-table thead th .pzt-filter{margin-inline-start:6px;border:none;background:transparent;color:currentColor;
+  opacity:.55;cursor:pointer;padding:2px 4px;border-radius:5px;line-height:0;vertical-align:middle}
+table.pz-table thead th .pzt-filter:hover{opacity:1;background:rgba(255,255,255,.18)}
+table.pz-table thead th.pzt-filtered .pzt-filter{color:var(--pzt-accent);opacity:1}
+table.pz-table thead th.pzt-filtered{box-shadow:inset 0 -3px 0 var(--pzt-accent)}
+
+.pzt-pop{position:fixed;z-index:99999;min-width:230px;max-width:300px;display:none;direction:rtl;
+  background:var(--pzt-surface,#fff);color:var(--pzt-ink,#2b3440);border:1px solid var(--pzt-line,#e2e8f0);
+  border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.28);padding:10px;font-size:.82rem;font-family:'Tajawal',sans-serif}
+.pzt-pop.open{display:block}
+.pzt-pop h4{margin:0 0 8px;font-size:.8rem;font-weight:800;color:var(--pzt-green)}
+.pzt-pop .pzt-pop-search{width:100%;margin-bottom:6px;padding:6px 9px;border:1px solid var(--pzt-line);border-radius:8px;
+  background:var(--pzt-alt);color:var(--pzt-ink);font-family:inherit;outline:none}
+.pzt-pop-list{max-height:220px;overflow:auto;border:1px solid var(--pzt-line);border-radius:8px;padding:4px;margin-bottom:8px}
+.pzt-pop-list label{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.pzt-pop-list label:hover{background:var(--pzt-mint)}
+.pzt-pop-list label.pzt-pop-all{font-weight:800;border-bottom:1px solid var(--pzt-line);border-radius:0;margin-bottom:3px}
+.pzt-pop-list input,.pzt-pop-num input[type=checkbox]{accent-color:var(--pzt-green)}
+.pzt-pop-check{display:flex;align-items:center;gap:7px;margin-bottom:8px;padding:7px 8px;border-radius:8px;
+  background:var(--pzt-alt);font-weight:700;cursor:pointer;font-size:.8rem}
+.pzt-pop-check input{accent-color:var(--pzt-accent)}
+.pzt-pop-num{display:flex;flex-direction:column;gap:7px;margin-bottom:8px}
+.pzt-pop-num select,.pzt-pop-num input{padding:6px 9px;border:1px solid var(--pzt-line);border-radius:8px;
+  background:var(--pzt-alt);color:var(--pzt-ink);font-family:inherit;width:100%;outline:none}
+.pzt-pop-foot{display:flex;gap:8px;justify-content:flex-end}
+
+/* ===== شريط مقارنة داخل الخلية (th[data-bar]) ===== */
+table.pz-table td.pzt-barcell{position:relative}
+table.pz-table td.pzt-barcell .pzt-bar{position:absolute;inset-inline-start:0;top:5px;bottom:5px;
+  background:var(--pzt-bar);opacity:.30;border-radius:4px;z-index:0}
+table.pz-table td.pzt-barcell .pzt-barval{position:relative;z-index:1}
+
+/* ===== تظليل الصف/العمود (data-cross) + التثبيت بالنقر ===== */
+table.pz-table.pz-cross tbody tr.pzt-rowhi td,
+table.pz-table.pz-cross tbody td.pzt-colhi{background:color-mix(in srgb,var(--pzt-green) 12%,var(--pzt-surface))}
+table.pz-table.pz-cross tbody tr.pzt-pin td{background:color-mix(in srgb,var(--pzt-accent) 12%,var(--pzt-surface));
+  box-shadow:inset 0 0 0 9999px color-mix(in srgb,var(--pzt-accent) 6%,transparent)}
+
+/* ===== عمود أول ثابت وقت السكرول الأفقي (data-sticky-col) ===== */
+table.pz-table[data-sticky-col] thead th:first-child,
+table.pz-table[data-sticky-col] tbody td:first-child,
+table.pz-table[data-sticky-col] tfoot td:first-child{position:sticky;inset-inline-start:0;box-shadow:6px 0 8px -6px rgba(0,0,0,.18)}
+/* الجسم بس ياخد خلفية عادية؛ الرأس/الفوتر يحتفظوا بلونهم (أخضر/متدرّج) */
+table.pz-table[data-sticky-col] tbody td:first-child{background:var(--pzt-surface);z-index:2}
+table.pz-table[data-sticky-col] thead th:first-child{z-index:4}
+table.pz-table[data-sticky-col] tfoot td:first-child{z-index:3}
+
+/* ===== نسخة الطباعة/PDF الموحّدة (PZExport.print) ===== */
+.pz-print{display:none}
+@media print{
+  body *{visibility:hidden!important}
+  #pz-print, #pz-print *{visibility:visible!important}
+  #pz-print{display:block!important;position:absolute;inset:0;padding:0;background:#fff;color:#000}
+  #pz-print h2{text-align:center;font-size:16px;margin:0 0 4px;color:var(--primary-green)}
+  #pz-print .sub{text-align:center;font-size:11px;color:#555;margin:0 0 10px}
+  #pz-print table{width:100%;border-collapse:collapse;font-size:9.5px;direction:rtl}
+  #pz-print th,#pz-print td{border:1px solid #ccc;padding:3px 5px;text-align:center;white-space:nowrap}
+  #pz-print thead th{background:var(--primary-green)!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #pz-print td.num{font-variant-numeric:tabular-nums}
+  #pz-print td.red{background:#fdecec!important;color:#c0392b!important;font-weight:bold;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:landscape;margin:12mm}
+}
