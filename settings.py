@@ -123,6 +123,10 @@ DEFAULTS: dict = {
     "audited_tables": [],            # tables whose every change is recorded by triggers (admin's choice)
     # reports
     "report_links": [],
+    # backups (backup.py)
+    "backup_scope": "rasid",         # "rasid" = Rasid's own tables only; "all" = the whole (embedded) database
+    "backup_auto": True,             # a copy every 24 hours
+    "backup_keep": 14,               # automatic copies kept
 }
 
 _CACHE_TTL = 30.0

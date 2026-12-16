@@ -29,6 +29,14 @@ const ADMIN_I18N = {
         prev: "السابق", next: "التالي",
         pwModalTitle: "تغيير الباسورد لـ", newPwPh: "الباسورد الجديد", cancel: "إلغاء", save: "حفظ",
         tablesModalTitle: "الجداول المسموحة لـ", tablesPh: "مثال: المنتجات, العملاء",
+        bkTitle: "النسخ الاحتياطي", bkNow: "نسخة دلوقتي", bkAuto: "نسخة تلقائية كل يوم", bkKeep: "احتفظ بآخر",
+        bkCopies: "نسخة", bkFile: "النسخة", bkSize: "الحجم", bkEmpty: "لسه مفيش نسخ", bkRows: "الصفوف", bkWhen: "الوقت",
+        bkCopiesTitle: "نسخ الجداول قبل تفعيل الحذف القابل للاسترجاع", bkCopyOf: "نسخة من جدول",
+        bkScopeRasid: "النسخ بيشمل جداول راصد بس (المستخدمين والإعدادات والسجل). قاعدة بيانات الشركة نفسها مسؤولية الـ IT عندكم.",
+        bkScopeAll: "النسخ بيشمل قاعدة البيانات كلها.",
+        bkDone: "اتعملت النسخة", bkRestore: "استرجاع", bkDownload: "تحميل", bkRestored: (n) => `اتسترجعت النسخة (${n} أمر). اتعملت نسخة من الوضع اللي قبلها كمان.`,
+        bkDelConfirm: (n) => `تمسح «${n}»؟ مش هتقدر ترجعها.`, bkAutoTag: "تلقائية", bkSafetyTag: "قبل استرجاع",
+        roleChanged: "اتغيّرت الصلاحية", idleExempt: "معفى من الخمول (اضغط للإلغاء)", idleNotExempt: "خاضع للخمول (اضغط للإعفاء)",
         rpTitle: "التقارير", rpName: "اسم التقرير", rpNameEn: "الاسم بالإنجليزي (اختياري)", rpUrl: "رابط التقرير (https://…)",
         rpIcon: "الأيقونة", rpWho: "مين يشوفه (غير الأدمن)", rpEditors: "كل المحررين", rpViewers: "كل المشاهدين",
         rpUsers: "أو مستخدمين بعينهم", rpSite: "الموقع", rpEmpty: "مفيش تقارير لسه", rpSaved: "اتحفظ التقرير",
@@ -77,6 +85,14 @@ const ADMIN_I18N = {
         prev: "Previous", next: "Next",
         pwModalTitle: "Change password for", newPwPh: "New password", cancel: "Cancel", save: "Save",
         tablesModalTitle: "Allowed tables for", tablesPh: "e.g. products, customers",
+        bkTitle: "Backups", bkNow: "Back up now", bkAuto: "Automatic daily backup", bkKeep: "Keep the last",
+        bkCopies: "copies", bkFile: "Backup", bkSize: "Size", bkEmpty: "No backups yet", bkRows: "Rows", bkWhen: "When",
+        bkCopiesTitle: "Table copies taken before enabling recoverable delete", bkCopyOf: "Copy of table",
+        bkScopeRasid: "Backups cover Rasid's own tables (users, settings, change log). The company database itself is your IT team's responsibility.",
+        bkScopeAll: "Backups cover the whole database.",
+        bkDone: "Backup created", bkRestore: "Restore", bkDownload: "Download", bkRestored: (n) => `Backup restored (${n} statements). A copy of the previous state was saved too.`,
+        bkDelConfirm: (n) => `Delete "${n}"? This cannot be undone.`, bkAutoTag: "automatic", bkSafetyTag: "before restore",
+        roleChanged: "Role changed", idleExempt: "Exempt from idle sign-out (click to undo)", idleNotExempt: "Signed out when idle (click to exempt)",
         rpTitle: "Reports", rpName: "Report name", rpNameEn: "English name (optional)", rpUrl: "Report link (https://…)",
         rpIcon: "Icon", rpWho: "Who sees it (besides admins)", rpEditors: "All editors", rpViewers: "All viewers",
         rpUsers: "Or specific users", rpSite: "Site", rpEmpty: "No reports yet", rpSaved: "Report saved",
@@ -176,6 +192,7 @@ function showPanel() {
     loadProtection();
     loadBranding();
     loadReports();
+    loadBackups();
     loadAuditMeta();
     loadAudit(1);
 }

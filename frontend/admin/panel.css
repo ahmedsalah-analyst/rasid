@@ -349,3 +349,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .rp-form-actions { display: flex; gap: 8px; margin-top: 8px; }
 #rp-users { min-height: 90px; }
 #rp-table td i { color: var(--primary-color, #1F5FD6); }
+.role-select { padding: 4px 8px; border-radius: 8px; font-weight: 700; width: auto; }
+
+/* النسخ الاحتياطي */
+.bk-bar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.bk-auto { display: inline-flex; gap: 6px; align-items: center; font-size: .88rem; }
+.bk-auto input[type="checkbox"] { width: auto; }
+.bk-sub { font-size: .92rem; margin: 18px 0 8px; }

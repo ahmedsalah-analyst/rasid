@@ -129,9 +129,11 @@ def _audit_prune_loop():
 
 
 def start_background_jobs():
-    """المهام الخلفية (تنظيف الرفعات القديمة + تنظيف الأوديت) — في وضع السيرفر بس."""
+    """المهام الخلفية (تنظيف الرفعات القديمة + تنظيف الأوديت + النسخة الاحتياطية اليومية) — في وضع السيرفر بس."""
     core.start_cleanup_job()
     threading.Thread(target=_audit_prune_loop, daemon=True).start()
+    import backup
+    threading.Thread(target=backup.auto_backup_loop, args=(_db.get_engine,), daemon=True).start()
 
 
 app = create_app()

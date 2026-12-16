@@ -27,7 +27,15 @@ async function loadUsers() {
 
             const tdPerm = document.createElement("td");
             tdPerm.className = permClass(u.permissions);
-            tdPerm.textContent = u.permissions;
+            const roleSel = document.createElement("select");
+            roleSel.className = "role-select";
+            ["admin", "editor", "viewer"].forEach(r => {
+                const o = document.createElement("option"); o.value = r; o.textContent = r;
+                if (r === u.permissions) o.selected = true;
+                roleSel.appendChild(o);
+            });
+            roleSel.addEventListener("change", () => changeRole(u.user_id, roleSel, u.permissions));
+            tdPerm.appendChild(roleSel);
 
             const tdTables = document.createElement("td");
             tdTables.style.fontSize = "0.78rem";
@@ -42,13 +50,11 @@ async function loadUsers() {
                 { action: "tables", id: u.user_id, username: u.username, tables: u.allowed_tables || "" }));
             actions.appendChild(makeIconButton("fa-solid fa-key", "primary", T("tipPassword"),
                 { action: "pw", id: u.user_id, username: u.username }));
-            // إعفاء الخمول — للأدمن دايمًا معفى (مفيش زر)
-            if (u.permissions !== "admin") {
-                actions.appendChild(makeIconButton(
-                    "fa-solid fa-hourglass-half", u.idle_exempt ? "primary" : "",
-                    u.idle_exempt ? "معفى من الخمول (اضغط للإلغاء)" : "خاضع للخمول (اضغط للإعفاء)",
-                    { action: "idle", id: u.user_id, username: u.username, exempt: u.idle_exempt ? "1" : "0" }));
-            }
+            // إعفاء الخمول — لأي مستخدم (الأدمن مش معفى تلقائياً)
+            actions.appendChild(makeIconButton(
+                "fa-solid fa-hourglass-half", u.idle_exempt ? "primary" : "",
+                u.idle_exempt ? T("idleExempt") : T("idleNotExempt"),
+                { action: "idle", id: u.user_id, username: u.username, exempt: u.idle_exempt ? "1" : "0" }));
             actions.appendChild(makeIconButton("fa-solid fa-trash", "danger", T("tipDelete"),
                 { action: "del", id: u.user_id, username: u.username }));
             tdActions.appendChild(actions);
@@ -157,3 +163,13 @@ $("add-user-btn").addEventListener("click", async () => {
         }
     } catch (_) { showNotif(T("connErr"), "error"); }
 });
+
+
+// تغيير الدور مباشرة من الجدول (السيرفر بيرفض شيل آخر أدمن)
+async function changeRole(userId, sel, oldRole) {
+    try {
+        const d = await (await pzPostJSON(`${location.pathname}api/users/${userId}/role`, { role: sel.value })).json();
+        if (d.success) { showNotif(T("roleChanged"), "ok"); loadUsers(); }
+        else { showNotif(d.message || T("updateFail"), "error"); sel.value = oldRole; }
+    } catch (_) { showNotif(T("connErr"), "error"); sel.value = oldRole; }
+}
