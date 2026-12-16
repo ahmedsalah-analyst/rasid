@@ -10,6 +10,7 @@ account.py — مزايا قائمة الحساب:
 وفحص session_version بيـ«يفشل مفتوح» (ما يقفلش حد بالغلط).
 """
 import os
+import time
 import uuid
 import datetime
 
@@ -26,24 +27,20 @@ bp_account = Blueprint("account", __name__)
 #   أدوات الجلسات (تُستدعى من auth.login)
 # ════════════════════════════════════════
 def create_session(user_id, ip, user_agent):
-    """يسجّل جلسة جديدة في rasid_sessions ويرجّع (sid, session_version). best-effort."""
+    """يسجّل جلسة جديدة في rasid_sessions ويرجّع (sid, session_version). بيرمي لو فشل —
+    الدخول نفسه لازم يفشل ساعتها (جلسة مش متسجّلة = حارس الجلسة هيرفضها)."""
+    from sqlalchemy import text
     sid = uuid.uuid4().hex[:32]
-    sver = 0
-    try:
-        from sqlalchemy import text
-        engine = config.get_engine()
-        if engine is None:
-            return sid, sver
-        with engine.begin() as conn:
-            row = conn.execute(text("SELECT session_version FROM rasid_users WHERE user_id = :id"),
-                               {"id": user_id}).fetchone()
-            sver = int(row[0]) if row and row[0] is not None else 0
-            conn.execute(text(
-                "INSERT INTO rasid_sessions (user_id, sid, ip, user_agent) "
-                "VALUES (:uid, :sid, :ip, :ua)"
-            ), {"uid": user_id, "sid": sid, "ip": ip, "ua": (user_agent or "")[:400]})
-    except Exception as e:
-        logger.warning("create_session failed: %s", e)
+    engine = config.get_engine()
+    if engine is None:
+        raise RuntimeError("no database")
+    with engine.begin() as conn:
+        row = conn.execute(text("SELECT session_version FROM rasid_users WHERE user_id = :id"),
+                           {"id": user_id}).fetchone()
+        sver = int(row[0]) if row and row[0] is not None else 0
+        conn.execute(text(
+            "INSERT INTO rasid_sessions (user_id, sid, ip, user_agent) VALUES (:uid, :sid, :ip, :ua)"
+        ), {"uid": user_id, "sid": sid, "ip": ip, "ua": (user_agent or "")[:400]})
     return sid, sver
 
 
@@ -74,56 +71,71 @@ def _agent_label(ua):
 
 
 # ════════════════════════════════════════
-#   فحص إبطال الجلسة (خروج من كل الأجهزة)
+#   حارس الجلسة — على كل طلب API لمستخدم داخل
 # ════════════════════════════════════════
+_GUARD_SKIP = {"/api/login", "/api/logout", "/api/version", "/api/db-status"}
+
+
+def _end(message, code=401, **extra):
+    session.clear()
+    return jsonify({"logged_in": False, "revoked": True, "message": message, **extra}), code
+
+
 @bp_account.before_app_request
-def _enforce_session_version():
+def _session_guard():
     """
-    لو نسخة الجلسة المخزّنة في الكوكي أقدم من اللي في الداتابيز → الجلسة اتبطلت
-    من جهاز تاني، فنسجّل الخروج. بنفحص على مسارات /api/ فقط (تقليل الحمل)،
-    وبنفشل مفتوح: أي خطأ = منعملش حاجة.
+    كوكي الجلسة عند المتصفح، فالحقيقة لازم تتراجع في القاعدة مع كل طلب:
+      - الجلسة دي لسه مسجّلة ومش ملغية (الخروج بيلغيها — نسخة منسوخة من الكوكي ماتشتغلش)
+      - المستخدم لسه موجود، ونسخة جلساته (session_version) ما اتغيّرتش
+      - العمر الأقصى للجلسة (SESSION_MAX_HOURS) ما عدّاش، ومهلة الخمول ما عدّتش
+    والصلاحيات والجداول المسموحة بتتحدّث من القاعدة، فتعديل الأدمن بيطبّق فوراً.
+    لو القاعدة مش بترد: الطلب بيترفض (503) — مش بيتسمح له على عماه.
     """
+    path = request.path or ""
+    if not session.get("username"):
+        return None
+    if not (path.startswith("/api/") or path.startswith(core.ADMIN_URL_PREFIX + "/api/")) or path in _GUARD_SKIP:
+        return None
+    now = int(time.time())
+    started = session.get("login_at")
+    if not started or now - int(started) > core.SESSION_MAX_SECONDS:
+        logger.info("SESSION_EXPIRED user=%s", session.get("username"))
+        return _end("الجلسة خلصت مدتها. سجّل الدخول من جديد.", expired=True)
+    sid = session.get("sid")
+    if not sid:
+        return _end("الجلسة غير صالحة. سجّل الدخول من جديد.")
     try:
-        path = request.path or ""
-        if not path.startswith("/api/"):
-            return
-        if path in ("/api/login", "/api/logout", "/api/version", "/api/db-status"):
-            return
-        if not session.get("username") or session.get("sver") is None:
-            return
         from sqlalchemy import text
         engine = config.get_engine()
         if engine is None:
-            return
+            raise RuntimeError("no database")
         with engine.connect() as conn:
-            row = conn.execute(text("SELECT session_version, idle_exempt FROM rasid_users WHERE user_id = :id"),
-                               {"id": session.get("user_id")}).fetchone()
-        # (1) المستخدم اتحذف بالكامل من الداتابيز → نبطّل الجلسة فورًا
-        if not row:
-            logger.info("SESSION_REVOKED user=%s (user deleted)", session.get("username"))
-            session.clear()
-            return jsonify({"logged_in": False, "revoked": True,
-                            "message": "الحساب لم يعد موجودًا. تم إنهاء الجلسة."}), 401
-        # (2) نسخة الجلسة اتغيّرت (خروج من كل الأجهزة / تعديل صلاحيات) → نبطّل
-        if row[0] is not None and int(row[0]) != int(session.get("sver", 0)):
-            logger.info("SESSION_REVOKED user=%s (version bumped)", session.get("username"))
-            session.clear()
-            return jsonify({"logged_in": False, "revoked": True,
-                            "message": "تم إنهاء الجلسة (تغيّرت صلاحياتك أو سجّلت خروج من جهاز آخر)"}), 401
-        # (3) مهلة الخمول: خروج تلقائي بعد فترة بدون نشاط — إلا الأدمن والمعفيين
-        exempt = (session.get("permissions") == "admin") or (len(row) > 1 and row[1])
-        if not exempt:
-            import time as _t
-            now = int(_t.time())
-            ls = session.get("last_seen")
-            if ls and (now - int(ls)) > core.IDLE_TIMEOUT_SECONDS:
-                logger.info("SESSION_IDLE_TIMEOUT user=%s", session.get("username"))
-                session.clear()
-                return jsonify({"logged_in": False, "idle": True,
-                                "message": "انتهت الجلسة بسبب عدم النشاط. سجّل الدخول من جديد."}), 401
-            session["last_seen"] = now
+            row = conn.execute(text(
+                "SELECT u.session_version, u.idle_exempt, u.role, u.allowed_tables, u.name, s.revoked "
+                "FROM rasid_users u LEFT JOIN rasid_sessions s ON s.sid = :sid AND s.user_id = u.user_id "
+                "WHERE u.user_id = :id"), {"id": session.get("user_id"), "sid": sid}).fetchone()
     except Exception as e:
-        logger.warning("_enforce_session_version: %s", e)
+        logger.warning("session guard: database check failed: %s", e)
+        return jsonify({"success": False, "message": "تعذّر التحقق من الجلسة دلوقتي — جرّب تاني بعد شوية"}), 503
+    if not row:
+        logger.info("SESSION_REVOKED user=%s (user deleted)", session.get("username"))
+        return _end("الحساب لم يعد موجودًا. تم إنهاء الجلسة.")
+    version, idle_exempt, role, allowed, name, revoked = row
+    if revoked is None or int(revoked):
+        logger.info("SESSION_REVOKED user=%s (signed out)", session.get("username"))
+        return _end("الجلسة دي اتقفلت. سجّل الدخول من جديد.")
+    if int(version or 0) != int(session.get("sver", -1)):
+        logger.info("SESSION_REVOKED user=%s (version bumped)", session.get("username"))
+        return _end("تم إنهاء الجلسة (اتغيّرت كلمة المرور أو سجّلت خروج من كل الأجهزة)")
+    if not idle_exempt:
+        ls = session.get("last_seen")
+        if ls and (now - int(ls)) > core.IDLE_TIMEOUT_SECONDS:
+            logger.info("SESSION_IDLE_TIMEOUT user=%s", session.get("username"))
+            return _end("انتهت الجلسة بسبب عدم النشاط. سجّل الدخول من جديد.", idle=True)
+    session["last_seen"] = now
+    session["permissions"] = role
+    session["allowed_tables"] = allowed
+    session["idle_exempt"] = bool(idle_exempt)
     return None
 
 

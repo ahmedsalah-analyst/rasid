@@ -44,3 +44,8 @@ def test_both_engines_reach_the_temporary_database():
 
 def test_db_conn_is_the_repo_copy():
     assert db_conn.__file__.replace("\\", "/").rsplit("/", 2)[-2] == core.BASE_DIR.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def test_importing_conftest_reuses_the_same_server(db_server):
+    import conftest   # بعض الاختبارات بتستورد login_as منه — لازم مايشغّلش سيرفر تاني
+    assert conftest.SERVER is db_server

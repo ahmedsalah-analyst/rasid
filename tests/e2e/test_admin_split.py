@@ -3,7 +3,8 @@
 بتتأكد إن اللوحة بتحمّل بلا أخطاء JS (البوابة + بعد الدخول)، وإن قائمة المستخدمين بترسم.
 شغّلها: E2E=1 pytest tests/e2e/test_admin_split.py
 """
-from core import ADMIN_PANEL_SLUG as SLUG   # نفس الـslug اللي سيرفر الاختبار بيقراه
+from core import ADMIN_URL_PREFIX
+SLUG = ADMIN_URL_PREFIX.strip("/")   # لوحة الأدمن على /admin/
 
 
 def _poll(page, expr, timeout_ms=8000, step=200):
@@ -35,7 +36,7 @@ def test_admin_loads_without_console_errors(page, live_server):
     page.goto(f"{live_server['url']}/{SLUG}/", wait_until="domcontentloaded")
     assert _poll(page, "() => !!document.getElementById('gate-btn')"), "بوابة الأدمن ماظهرتش"
     # الدخول
-    page.fill("#gate-password", live_server["admin_panel_pw"])
+    page.fill("#gate-password", live_server["admin_pass"])
     page.click("#gate-btn")
     # اللوحة تظهر = إثبات إن core→...→audit اشتغلوا وcheckSession/showPanel ماشيين
     assert _poll(page, "() => document.getElementById('panel').style.display === 'block'", 9000), \
@@ -51,7 +52,7 @@ def test_admin_loadusers_is_still_global(page, live_server):
     # loadUsers لازم تفضل global (function declaration) عشان التوافق مع أدوات الاختبار
     _app_login(page, live_server)
     page.goto(f"{live_server['url']}/{SLUG}/", wait_until="domcontentloaded")
-    page.fill("#gate-password", live_server["admin_panel_pw"])
+    page.fill("#gate-password", live_server["admin_pass"])
     page.click("#gate-btn")
     assert _poll(page, "() => document.getElementById('panel').style.display === 'block'", 9000)
     assert page.evaluate("typeof window.loadUsers === 'function'"), "loadUsers مابقتش global"

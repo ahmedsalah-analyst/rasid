@@ -13,15 +13,19 @@ bp_auth = Blueprint("auth", __name__)
 
 
 @bp_auth.route("/api/login", methods=["POST"])
-@limiter.limit("10 per minute", key_func=core.login_rate_key)   # ضد التخمين — 10 محاولات/دقيقة لكل حساب
-@limiter.limit("60 per minute", key_func=lambda: "login:all")   # سقف عام ضد تجربة باسورد على حسابات كتير
+@limiter.limit("10 per minute", key_func=core.login_rate_key)   # ضد التخمين — لكل (حساب + جهاز)
+@limiter.limit("60 per minute", key_func=lambda: "login:all",   # سقف عام ضد تجربة باسورد على حسابات كتير
+               exempt_when=core.trusted_device_request)          # الأجهزة الموثوقة مش بتتعدّ فيه
 def login():
+    import time as _t
+    import secrets as _secrets
+    from sqlalchemy import text as _text
     data = request.get_json(silent=True) or {}
     username = (data.get("username") or "").strip()
     password = data.get("password") or ""
 
     ip = request.remote_addr
-    result = config.verify_user(username, password, ip=ip)
+    result = config.verify_user(username, password, ip=ip, trusted_user_id=core.device_user_id())
     status = result.get("status")
 
     if status == "no_db":
@@ -29,42 +33,39 @@ def login():
         return jsonify({"success": False, "message": "تعذّر الاتصال بقاعدة البيانات"}), 503
 
     if status == "ok":
-        session.clear()   # امسح أي مفاتيح جلسة قديمة قبل بدء جلسة جديدة (تبديل مستخدم)
-        session["username"]       = username
-        session["user_id"]        = result.get("user_id")
-        session["name"]           = result.get("name") or username
-        session["permissions"]    = result.get("permissions")
-        session["allowed_tables"] = result.get("allowed_tables")
-        session["last_login"]     = result.get("last_login")
-        session["last_login_ip"]  = result.get("last_login_ip")
-        session["idle_exempt"]    = bool(result.get("idle_exempt"))
-        import time as _t
-        session["last_seen"]      = int(_t.time())   # بداية عدّاد الخمول
-        # نطاق «عملياتي» للتراجع: أقصى id في rasid_audit_log وقت الدخول — أي عملية بعده = عملياتي
-        # في الجلسة دي. بنستخدم id (تصاعدي) بدل الوقت عشان نتجنّب فرق توقيت Python/MySQL.
-        # يتصفّر مع كل login جديد (وبالتالي مع Sign Out).
-        session["login_audit_id"] = 0
-        try:
-            from sqlalchemy import text as _text
-            _eng = config.get_engine()
-            if _eng is not None:
-                with _eng.connect() as _cx:
-                    session["login_audit_id"] = int(_cx.execute(_text("SELECT COALESCE(MAX(id),0) FROM rasid_audit_log")).scalar() or 0)
-        except Exception as _e:
-            logger.warning("login: could not read login_audit_id: %s", _e)
-        # تدوير توكن الـ CSRF بعد الدخول (يمنع تثبيت التوكن قبل المصادقة)
-        import secrets as _secrets
-        session["csrf_token"]     = _secrets.token_urlsafe(32)
-        # تتبّع الجلسة (للجلسات النشطة + خروج من كل الأجهزة) — best-effort
+        # الجلسة لازم تتسجّل في القاعدة الأول — من غيرها حارس الجلسة هيرفض كل الطلبات
         try:
             from account import create_session
             sid, sver = create_session(result.get("user_id"), ip, request.headers.get("User-Agent"))
-            session["sid"]  = sid
-            session["sver"] = sver
+            eng = config.get_engine()
+            with eng.connect() as cx:
+                login_audit_id = int(cx.execute(_text("SELECT COALESCE(MAX(id),0) FROM rasid_audit_log")).scalar() or 0)
         except Exception as e:
-            logger.warning("login: create_session failed: %s", e)
+            logger.error("login: could not record the session: %s", e)
+            return jsonify({"success": False, "message": "تعذّر تسجيل الجلسة — جرّب تاني"}), 503
+        session.clear()   # امسح أي مفاتيح جلسة قديمة قبل بدء جلسة جديدة (تبديل مستخدم)
+        now = int(_t.time())
+        session.update({
+            "username": username, "user_id": result.get("user_id"),
+            "name": result.get("name") or username, "permissions": result.get("permissions"),
+            "allowed_tables": result.get("allowed_tables"),
+            "last_login": result.get("last_login"), "last_login_ip": result.get("last_login_ip"),
+            "idle_exempt": bool(result.get("idle_exempt")),
+            "login_at": now, "last_seen": now,
+            # نطاق «عملياتي» للتراجع: أي عملية id بتاعها أكبر من ده = من الجلسة دي
+            "login_audit_id": login_audit_id,
+            "sid": sid, "sver": sver,
+            # تدوير توكن الـ CSRF بعد الدخول (يمنع تثبيت التوكن قبل المصادقة)
+            "csrf_token": _secrets.token_urlsafe(32),
+        })
         logger.info("LOGIN_OK user=%s ip=%s", username, ip)
-        return jsonify({"success": True, "message": "تم تسجيل الدخول بنجاح", "name": session["name"]}), 200
+        resp = jsonify({"success": True, "message": "تم تسجيل الدخول بنجاح", "name": session["name"]})
+        # الجهاز ده بقى موثوق للحساب ده (قفل المحاولات الغلط مش بيطبّق عليه)
+        from flask import current_app
+        resp.set_cookie(core.DEVICE_COOKIE, core.make_device_token(result["user_id"]),
+                        max_age=core.DEVICE_MAX_AGE, httponly=True, samesite="Lax",
+                        secure=current_app.config.get("SESSION_COOKIE_SECURE", False))
+        return resp, 200
 
     if status == "locked":
         logger.warning("LOGIN_LOCKED user=%s ip=%s", username, ip)
@@ -95,10 +96,10 @@ def me():
         "last_login_ip": session.get("last_login_ip"),
         "current_ip": request.remote_addr,
     }
-    # معفى من الخمول؟ (الأدمن معفى تلقائيًا) — الـ front بيوقف مؤقّت الخمول لو true
-    resp["idle_exempt"] = (perms == "admin") or bool(session.get("idle_exempt"))
+    # معفى من الخمول؟ (من إعداد المستخدم بس — الأدمن مش معفى تلقائياً)
+    resp["idle_exempt"] = bool(session.get("idle_exempt"))
     if perms == "admin":
-        resp["admin_url"] = "/" + core.ADMIN_PANEL_SLUG + "/"
+        resp["admin_url"] = core.ADMIN_URL_PREFIX + "/"
     return jsonify(resp), 200
 
 
@@ -172,19 +173,30 @@ def change_password():
         return jsonify({"success": False, "message": "حدث خطأ غير متوقع"}), 500
 
 
+_DB_STATUS_TTL = 30.0
+_db_status_cache = {"at": 0.0, "ok": False}
+_db_status_lock = __import__("threading").Lock()
+
+
 @bp_auth.route("/api/db-status")
 @limiter.exempt
 def db_status():
+    """حالة الاتصال بالقاعدة (للشارة في صفحة الدخول). عامة، فالنتيجة متكاشة 30 ثانية:
+    مهما اتطلبت، القاعدة بتتسأل مرة واحدة بس كل 30 ثانية (P10)."""
+    import time as _t
     if not _DB_READY:
         return jsonify({"connected": False}), 200
-    # check_connection() بتعمل اتصال خام حقيقي وبترمي الخطأ الحقيقي لو فشل
-    # (get_all_tables() بتبلع الأخطاء وترجع [] فمينفعش نعتمد عليها هنا).
-    try:
-        _db.check_connection()
-        return jsonify({"connected": True}), 200
-    except Exception as e:
-        logger.warning("db_status: connection check failed: %s", e)
-        return jsonify({"connected": False}), 200
+    with _db_status_lock:
+        if _t.monotonic() - _db_status_cache["at"] >= _DB_STATUS_TTL:
+            try:
+                _db.check_connection()
+                _db_status_cache["ok"] = True
+            except Exception as e:
+                logger.warning("db_status: connection check failed: %s", e)
+                _db_status_cache["ok"] = False
+            _db_status_cache["at"] = _t.monotonic()
+        ok = _db_status_cache["ok"]
+    return jsonify({"connected": ok}), 200
 
 
 @bp_auth.route("/api/workspace")

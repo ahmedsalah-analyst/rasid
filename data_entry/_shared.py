@@ -174,7 +174,8 @@ def _load_sheet_mapped(sheet):
         try:
             df = _apply_column_mapping(df, mapping)
         except Exception as e:
-            return None, f"فشل ربط الأعمدة: {e}"
+            logger.warning("column mapping failed: %s", e)
+            return None, "فشل ربط الأعمدة — راجع اختيارات الربط"
     # تحويل أسماء أعمدة الـlookup لأكواد (بعد الربط)
     _tbl = getattr(g, "ce_table", None)
     if _tbl:
@@ -344,9 +345,7 @@ def _save_sheet_back(username, sheet, df):
     for n in names:
         data[n] = df if n == sheet else xf.parse(n)
     xf.close()
-    with core.pd.ExcelWriter(path, engine="openpyxl") as writer:
-        for n, d in data.items():
-            d.to_excel(writer, sheet_name=n, index=False)
+    core.write_excel(path, data)
 
 
 def _insertable_columns(table):

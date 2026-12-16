@@ -1,7 +1,5 @@
 # أسرار — ممنوع ترفع في git
 .secret_key
-.admin_panel_password
-.admin_panel_password_hash
 
 # كاش وقت التشغيل + مخرجات مؤقتة
 .reports_cache.json

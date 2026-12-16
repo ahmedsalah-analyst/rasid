@@ -23,7 +23,7 @@ def admin_audit_meta():
                 "SELECT DISTINCT changed_by FROM rasid_audit_log WHERE changed_by IS NOT NULL ORDER BY changed_by")).fetchall()]
         return jsonify({"success": True, "tables": tables, "users": users, "enabled": True}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_admin.route("/api/audit")
@@ -119,4 +119,4 @@ def admin_audit():
                         "page_size": page_size, "pages": (total + page_size - 1) // page_size,
                         "enabled": True}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)

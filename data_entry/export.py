@@ -6,6 +6,7 @@ import core
 from core import (_db, limiter, logger, _ce_error,
     login_required, db_required, require_table_action, _filter_allowed_tables)
 from . import bp_data
+from core import server_error
 from ._shared import *   # noqa: F401,F403 (helpers + constants)
 
 @bp_data.route("/api/export-table")
@@ -17,9 +18,7 @@ def api_export_table():
     table = g.ce_table
     try:
         df = _db.export_table_to_dataframe(table)
-        buf = io.BytesIO()
-        df.to_excel(buf, index=False, sheet_name="Sheet1")
-        buf.seek(0)
+        buf = core.excel_bytes(df, "Sheet1")
         return send_file(
             buf, as_attachment=True, download_name=f"{table}.xlsx",
             mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -27,7 +26,7 @@ def api_export_table():
     except _db.InvalidTableError:
         return _ce_error("جدول غير صحيح", 400)
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_data.route("/api/export-filtered")
@@ -46,13 +45,11 @@ def api_export_filtered():
             _cols, _types, where, params = _filter_where(conn, table)
             df = core.pd.read_sql(text(f"SELECT * FROM `{table}`{where}"), conn, params=params)
 
-        buf = io.BytesIO()
-        df.to_excel(buf, index=False, sheet_name="Sheet1")
-        buf.seek(0)
+        buf = core.excel_bytes(df, "Sheet1")
         return send_file(buf, as_attachment=True, download_name=f"{table}_filtered.xlsx",
                          mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_data.route("/api/table-template")
@@ -68,15 +65,12 @@ def api_table_template():
         if not cols:
             return _ce_error("مفيش أعمدة قابلة للإدخال", 400)
         df = core.pd.DataFrame(columns=cols)
-        buf = io.BytesIO()
-        with core.pd.ExcelWriter(buf, engine="openpyxl") as w:
-            df.to_excel(w, sheet_name=(table[:28] or "template"), index=False)
-        buf.seek(0)
+        buf = core.excel_bytes(df, table or "template")
         return send_file(buf, as_attachment=True,
                          download_name=f"template_{table}.xlsx",
                          mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_data.route("/api/failed-rows-export")
@@ -101,13 +95,10 @@ def api_failed_rows_export():
     out.insert(0, "⚠️ المشاكل", reasons)
     out.insert(1, "سطر الإكسيل", [i + 2 for i in bad_idx])
     try:
-        buf = io.BytesIO()
-        with core.pd.ExcelWriter(buf, engine="openpyxl") as w:
-            out.to_excel(w, sheet_name="rows", index=False)
-        buf.seek(0)
+        buf = core.excel_bytes(out, "rows")
         return send_file(buf, as_attachment=True,
                          download_name=f"failed_{table}.xlsx",
                          mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 

@@ -2,7 +2,8 @@
 وتفعيل الحذف القابل للاسترجاع من لوحة الأدمن.   شغّلها: E2E=1 pytest tests/e2e"""
 import json
 
-from core import ADMIN_PANEL_SLUG as SLUG
+from core import ADMIN_URL_PREFIX
+SLUG = ADMIN_URL_PREFIX.strip("/")   # لوحة الأدمن على /admin/
 
 
 def _poll(page, expr, timeout_ms=10000, step=200):
@@ -72,7 +73,7 @@ def test_permanent_delete_asks_clearly(page, live_server):
 def test_admin_enables_recoverable_delete(page, live_server):
     _login(page, live_server)
     page.goto(f"{live_server['url']}/{SLUG}/", wait_until="domcontentloaded")
-    page.fill("#gate-password", live_server["admin_panel_pw"])
+    page.fill("#gate-password", live_server["admin_pass"])
     page.click("#gate-btn")
     assert _poll(page, "() => document.querySelectorAll('#prot-tbody tr').length > 0")
     page.locator(".card:has(#prot-table) > h2").click()        # الكارت مقفول افتراضياً

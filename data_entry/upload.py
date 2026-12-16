@@ -7,6 +7,7 @@ import lookups
 from core import (_db, limiter, logger, _ce_error,
     login_required, db_required, require_table_action, _filter_allowed_tables)
 from . import bp_data
+from core import server_error
 from ._shared import *   # noqa: F401,F403 (helpers + constants)
 
 @bp_data.route("/api/upload-excel", methods=["POST"])
@@ -46,7 +47,8 @@ def upload_excel():
             os.unlink(tmp.name)
         except OSError as unlink_err:
             logger.warning("upload_excel: failed to delete rejected temp file %s: %s", tmp.name, unlink_err)
-        return _ce_error(f"Failed to read file: {e}")
+        logger.warning("upload_excel: unreadable file %s: %s", file.filename, e)
+        return _ce_error("الملف ده مش ملف Excel سليم (أو محمي بكلمة مرور)")
 
 
 @bp_data.route("/api/tables")
@@ -58,7 +60,8 @@ def get_tables():
     try:
         _db.check_connection()
     except Exception as e:
-        return jsonify({"success": False, "tables": [], "message": str(e)}), 200
+        logger.warning("tables: database check failed: %s", e)
+        return jsonify({"success": False, "tables": [], "message": "تعذّر الاتصال بقاعدة البيانات"}), 200
     try:
         all_tables = _db.get_all_tables()
         # القوايم المرجعية الصغيرة بتتشال من قوايم اختيار الجداول — بتتدار من شاشة «القوائم المرجعية»
@@ -66,7 +69,8 @@ def get_tables():
         tables = [t for t in _filter_allowed_tables(all_tables) if t not in refs]
         return jsonify({"success": True, "tables": tables}), 200
     except Exception as e:
-        return jsonify({"success": False, "tables": [], "message": str(e)}), 200
+        logger.warning("tables: %s", e)
+        return jsonify({"success": False, "tables": [], "message": "تعذّر تحميل قائمة الجداول"}), 200
 
 
 @bp_data.route("/api/db-check", methods=["POST"])
@@ -89,7 +93,7 @@ def db_check():
             "pk": " + ".join(pk) if pk else None, "pk_cols": pk, "pk_found": pk_found,
         }), 200
     except Exception as e:
-        return _ce_error(str(e))
+        return server_error(e, 400)
 
 
 @bp_data.route("/api/mapping-suggest")
@@ -227,7 +231,7 @@ def api_sheet_save():
     try:
         _save_sheet_back(session["username"], sheet, df)
     except Exception as ex:
-        return jsonify({"success": False, "message": f"فشل الحفظ: {ex}"}), 500
+        return server_error(ex)
     _log_sheet_edit(table, sheet, records)
     logger.info("SHEET_EDIT user=%s table=%s sheet=%s cells=%s", session.get("username"), table, sheet, applied)
     return jsonify({"success": True, "saved": applied}), 200

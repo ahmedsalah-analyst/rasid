@@ -27,7 +27,10 @@ def test_db_status_false_when_connection_fails(client, mocker):
     # اللي بتبلع الأخطاء وترجع [] حتى لو الاتصال فاشل تماماً
     mocker.patch.object(app_module._db, "test_connection", side_effect=Exception("Login failed"))
     mocker.patch.object(app_module._db, "get_all_tables", return_value=[])
+    import auth
+    auth._db_status_cache["at"] = 0.0          # النتيجة متكاشة 30 ثانية — نبدأ من غير كاش
     res = client.get("/api/db-status")
+    auth._db_status_cache["at"] = 0.0
     assert res.status_code == 200
     assert res.get_json()["connected"] is False
 
@@ -89,7 +92,8 @@ def test_tables_handles_real_connection_failure(auth_client, mocker):
     assert res.status_code == 200
     body = res.get_json()
     assert body["success"] is False
-    assert "Login failed" in body["message"]
+    assert "Login failed" not in body["message"]          # تفاصيل الخطأ الداخلي مش بتوصل للمتصفح
+    assert body["message"] == "تعذّر الاتصال بقاعدة البيانات"
 
 
 # ── table/sheet validation shared by insert/update/delete/preview/db-check ──

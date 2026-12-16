@@ -69,10 +69,18 @@ IMG_DIR       = os.path.join(FRONTEND_DIR, "img")
 VENDOR_DIR    = os.path.join(FRONTEND_DIR, "vendor")
 
 # ── ثوابت ──
-ADMIN_PANEL_SLUG   = os.environ.get("ADMIN_PANEL_SLUG", "n51ils5kxn")
+# لوحة الأدمن على /admin/ — مفيش رابط سري: الحماية = حساب أدمن + إعادة كتابة كلمة المرور
+ADMIN_URL_PREFIX   = "/admin"
+# إعادة تأكيد كلمة مرور الأدمن صالحة لحد ما يعدّي الوقت ده من غير استخدام للوحة
+REAUTH_WINDOW_SECONDS = int(os.environ.get("REAUTH_WINDOW_SECONDS", 15 * 60))
+# أقصى عمر لأي جلسة من وقت الدخول، حتى لو المستخدم شغّال طول الوقت (مع الخمول أو من غيره)
+SESSION_MAX_SECONDS = int(float(os.environ.get("SESSION_MAX_HOURS", "12")) * 3600)
+# بنثق في X-Forwarded-For بس لو فيه proxy موثوق قدّام راصد بيحطّه بنفسه (RASID_TRUST_PROXY=1)
+TRUST_PROXY_HEADER = os.environ.get("RASID_TRUST_PROXY", "0") == "1"
 APP_VERSION        = os.environ.get("APP_VERSION", "1.0.0")
 ADMIN_PERMISSIONS  = {"admin", "editor", "viewer"}
 MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_BYTES = 72   # حد bcrypt: أي حاجة بعده مش بتتحسب (bcrypt 5 بيرفضها)
 # مهلة الخمول: خروج تلقائي بعد كام ثانية من غير أي نشاط حقيقي (30 دقيقة)
 IDLE_TIMEOUT_SECONDS = int(os.environ.get("IDLE_TIMEOUT_SECONDS", 30 * 60))
 # جداول راصد نفسه (rasid_*) + جداول النظام من النسخة القديمة (قبل راصد) — مش جداول شغل
@@ -100,6 +108,8 @@ def validate_password_strength(pw: str):
     pw = pw or ""
     if len(pw) < MIN_PASSWORD_LENGTH:
         return False, f"كلمة المرور لازم تكون {MIN_PASSWORD_LENGTH} أحرف على الأقل"
+    if len(pw.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        return False, "كلمة المرور طويلة زيادة (الحد 72 حرف إنجليزي تقريباً)"
     import re as _re
     if not _re.search(r"[A-Z]", pw):
         return False, "كلمة المرور لازم تحتوي حرف إنجليزي كبير (A-Z) على الأقل"
@@ -196,6 +206,39 @@ def workspace_items() -> list:
     return items
 
 
+_BAD_SHEET_CHARS = re.compile(r"[\[\]:*?/\\]")
+
+
+def safe_sheet_name(name, fallback="Sheet1") -> str:
+    """اسم ورقة Excel صالح: من غير الرموز [ ] : * ? / والشرطة المايلة، وبحد 31 حرف."""
+    n = _BAD_SHEET_CHARS.sub(" ", str(name or "")).strip()[:31]
+    return n or fallback
+
+
+def write_excel(target, sheets: dict) -> None:
+    """يكتب {اسم ورقة: DataFrame} في ملف/buffer Excel بأمان.
+
+    أي نص بيبدأ بـ = (أو + - @) بيفضل نص في Excel ومايتنفّذش كمعادلة: openpyxl بيعتبره
+    معادلة تلقائياً، فبنرجّع نوع الخلية نص. القيمة نفسها مش بتتغيّر (من غير ' في أولها)،
+    فالملف لو اترفع تاني بيرجع زي ما هو (P5)."""
+    with pd.ExcelWriter(target, engine="openpyxl") as writer:
+        for name, df in sheets.items():
+            sheet = safe_sheet_name(name)
+            df.to_excel(writer, sheet_name=sheet, index=False)
+            for row in writer.sheets[sheet].iter_rows():
+                for cell in row:
+                    if cell.data_type == "f":
+                        cell.data_type = "s"
+
+
+def excel_bytes(df, sheet_name="Sheet1"):
+    import io
+    buf = io.BytesIO()
+    write_excel(buf, {sheet_name: df})
+    buf.seek(0)
+    return buf
+
+
 def json_safe(value):
     """قيمة صالحة للـ JSON: Decimal → float، والتواريخ → ISO."""
     import decimal
@@ -237,10 +280,45 @@ def _rate_limit_key():
     u = session.get("username")
     return f"user:{u}" if u else get_remote_address()
 
+# ── الجهاز الموثوق: كوكي موقّعة بتتحط بعد أي دخول ناجح ──
+#   قفل الحساب بعد محاولات غلط بيطبّق على الأجهزة الغريبة بس — فحد من برّه بيجرّب
+#   باسوردات على اسم الأدمن مايقدرش يقفل الأدمن نفسه وهو على جهازه (P8).
+DEVICE_COOKIE = "rasid_dev"
+DEVICE_MAX_AGE = 180 * 24 * 3600
+
+
+def _device_serializer():
+    from flask import current_app
+    from itsdangerous import URLSafeTimedSerializer
+    return URLSafeTimedSerializer(current_app.secret_key, salt="rasid-device")
+
+
+def make_device_token(user_id: int) -> str:
+    return _device_serializer().dumps({"u": int(user_id), "n": secrets.token_hex(8)})
+
+
+def device_user_id():
+    """user_id المرتبط بكوكي الجهاز لو صالحة (توقيع + عمر)، وإلا None."""
+    tok = request.cookies.get(DEVICE_COOKIE)
+    if not tok:
+        return None
+    try:
+        return int(_device_serializer().loads(tok, max_age=DEVICE_MAX_AGE)["u"])
+    except Exception:
+        return None
+
+
 def login_rate_key():
-    """/api/login: الحد لكل حساب بيتجرّب عليه (ضد تخمين باسورد حساب معيّن)."""
+    """حد محاولات الدخول لكل (حساب + جهاز). الجهاز = كوكي الجهاز لو موجودة، وإلا الـIP."""
     name = str((request.get_json(silent=True) or {}).get("username") or "").strip().lower()
-    return f"login:{name}" if name else get_remote_address()
+    tok = request.cookies.get(DEVICE_COOKIE)
+    where = ("dev:" + hashlib.sha1(tok.encode()).hexdigest()[:16]) if tok else ("ip:" + get_remote_address())
+    return f"login:{name}:{where}"
+
+
+def trusted_device_request() -> bool:
+    """للسقف العام على محاولات الدخول: الأجهزة الموثوقة مش بتتعدّ فيه."""
+    return device_user_id() is not None
 
 _RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
 limiter = Limiter(
@@ -280,17 +358,23 @@ def parse_pks(data, limit=500):
         pks = [single] if single is not None and single != "" else []
     return list(dict.fromkeys([p for p in pks if p is not None and p != ""]))[:limit]
 
+def server_error(e, code=500, where=""):
+    """خطأ غير متوقّع: التفاصيل في اللوج برقم مرجع، والمتصفح ياخد رسالة عامة بالرقم بس
+    (عمره ما بيوصله نص SQL أو أسماء ملفات أو أعمدة داخلية)."""
+    ref = secrets.token_hex(4)
+    logger.error("ERROR ref=%s at=%s path=%s: %r", ref, where, getattr(request, "path", "?"), e, exc_info=e)
+    return jsonify({"success": False, "error_ref": ref,
+                    "message": f"حصل خطأ غير متوقّع. لو تكرر، ابعت للدعم رقم المرجع: {ref}"}), code
+
+
 def json_errors(fn):
-    """يلفّ endpoint: أي استثناء غير متوقّع → لوج + ردّ JSON موحّد 500.
-    بيشيل تكرار `try/except Exception → jsonify(500)` من نهاية كل endpoint.
-    بيتحطّ أقرب للدالة (تحت login_required) عشان يمسك أخطاء جسم الدالة بس."""
+    """يلفّ endpoint: أي استثناء غير متوقّع → لوج + ردّ JSON موحّد 500 من غير تفاصيل داخلية."""
     @functools.wraps(fn)
     def _wrapped(*args, **kwargs):
         try:
             return fn(*args, **kwargs)
         except Exception as e:
-            logger.exception("خطأ غير متوقّع في %s", fn.__name__)
-            return jsonify({"success": False, "message": str(e)}), 500
+            return server_error(e, where=fn.__name__)
     return _wrapped
 
 # ════════════════════════════════════════
@@ -300,7 +384,9 @@ def is_logged_in():
     return session.get("username") is not None
 
 def _admin_authed() -> bool:
-    return session.get("admin_authenticated") is True
+    """الأدمن أكّد كلمة مروره من قريب (آخر REAUTH_WINDOW_SECONDS)."""
+    at = session.get("reauth_at")
+    return bool(at) and (time.time() - float(at)) <= REAUTH_WINDOW_SECONDS
 
 def _filter_allowed_tables(all_tables):
     """يفلتر قائمة جداول خام حسب صلاحيات المستخدم الحالي (بعد استبعاد جداول النظام)."""
@@ -452,7 +538,8 @@ def _load_sheet(username, sheet):
             xf.close()
         return df, None
     except Exception as e:
-        return None, str(e)
+        logger.warning("could not read sheet %r: %s", sheet, e)
+        return None, f"تعذّر قراءة الشيت «{sheet}» من الملف — افتح الملف تاني"
 
 # ════════════════════════════════════════
 #   Decorators — بتشيل التكرار من بداية كل route
@@ -474,8 +561,8 @@ def db_required(fn):
     return wrapper
 
 def admin_required(fn):
-    """للوحة إدارة اليوزرات — دفاع بالعمق: لوجين التطبيق + صلاحية admin +
-    باسورد اللوحة (session key منفصل: admin_authenticated). التلاتة مطلوبين."""
+    """للوحة الأدمن: دخول + دور admin + تأكيد كلمة المرور في آخر ربع ساعة (بيتجدّد مع الاستخدام).
+    لو التأكيد خلص: 401 ومعاها reauth=true والواجهة بتطلب كلمة المرور تاني."""
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         if not is_logged_in():
@@ -483,9 +570,12 @@ def admin_required(fn):
         if session.get("permissions") != "admin":
             return _admin_error("غير مصرّح", 403)
         if not _admin_authed():
-            return _admin_error("غير مصرّح", 401)
+            return jsonify({"success": False, "reauth": True,
+                            "message": "اكتب كلمة مرورك تاني عشان تكمّل في لوحة الأدمن"}), 401
+        session["reauth_at"] = time.time()   # نافذة منزلقة: طول ما الأدمن شغّال
         return fn(*args, **kwargs)
     return wrapper
+
 
 def require_table_action(action, source="json", need_sheet=True,
                          check_delete=False, deny_msg="مش مسموحلك تتعامل مع الجدول ده"):
@@ -522,19 +612,21 @@ def require_table_action(action, source="json", need_sheet=True,
 # ════════════════════════════════════════
 class LoopbackProxyFix:
     """
-    تصحيح الـ IP الحقيقي خلف Tailscale Funnel: Funnel بيوصل كل الترافيك لـ
-    127.0.0.1:5000، فبنثق في X-Forwarded-For بس لو الاتصال جاي من localhost
-    (يعني Funnel نفسه) — عشان حد ميقدرش يزوّر الهيدر لو دخل مباشرة من الشبكة.
+    الـ IP الحقيقي لما راصد ورا proxy (Tailscale Funnel / IIS / nginx).
+
+    X-Forwarded-For بييجي من العميل وأي حد يقدر يكتب فيه اللي هو عايزه، فمش بنصدّقه
+    إلا لو: (1) الأدمن قال إن فيه proxy موثوق (RASID_TRUST_PROXY=1)، و(2) الطلب جاي
+    من الجهاز نفسه (يعني من الـ proxy). وساعتها بناخد آخر عنوان في الهيدر — ده اللي
+    الـ proxy نفسه ضافه — مش الأول اللي العميل ممكن يزوّره (P4).
     """
     def __init__(self, wsgi_app):
         self.wsgi_app = wsgi_app
 
     def __call__(self, environ, start_response):
-        if environ.get("REMOTE_ADDR") in ("127.0.0.1", "::1"):
-            forwarded = environ.get("HTTP_X_FORWARDED_FOR", "")
-            real_ip = forwarded.split(",")[0].strip()
-            if real_ip:
-                environ["REMOTE_ADDR"] = real_ip
+        if TRUST_PROXY_HEADER and environ.get("REMOTE_ADDR") in ("127.0.0.1", "::1"):
+            forwarded = [p.strip() for p in environ.get("HTTP_X_FORWARDED_FOR", "").split(",") if p.strip()]
+            if forwarded:
+                environ["REMOTE_ADDR"] = forwarded[-1]
         return self.wsgi_app(environ, start_response)
 
 _CSRF_COOKIE_NAME = "csrf_token"

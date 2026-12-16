@@ -23,7 +23,7 @@ def admin_deleted_tables():
                 out.append({"table": tbl, "deleted_count": n})
         return jsonify({"success": True, "tables": out}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)
 
 
 def _qi(name):
@@ -64,7 +64,7 @@ def admin_deleted_rows():
         return jsonify({"success": True, "items": items, "pk": pk[0], "pk_cols": pk, "table": table,
                         "total": int(total), "shown": len(items), "q": q}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_admin.route("/api/restore", methods=["POST"])
@@ -97,4 +97,4 @@ def admin_restore():
     except _db.RowKeyError as e:
         return _admin_error(str(e), 400)
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)

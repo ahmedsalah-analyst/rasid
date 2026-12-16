@@ -2,7 +2,8 @@
 اختبارات فرونت (E2E) بـ Playwright ضد سيرفر اختبار على قاعدة بيانات منفصلة.
 شغّلها: E2E=1 pytest tests/e2e
 """
-from core import ADMIN_PANEL_SLUG as SLUG  # نفس الـslug اللي سيرفر الاختبار بيقراه
+from core import ADMIN_URL_PREFIX
+SLUG = ADMIN_URL_PREFIX.strip("/")   # لوحة الأدمن على /admin/
 
 
 def _login(page, srv):
@@ -16,7 +17,7 @@ def _login(page, srv):
 def _admin_login(page, srv):
     _login(page, srv)   # اللوحة محتاجة لوجين التطبيق الأول (تأمين 2026-09-07)
     page.goto(f"{srv['url']}/{SLUG}/", wait_until="domcontentloaded")
-    page.fill("#gate-password", srv["admin_panel_pw"])
+    page.fill("#gate-password", srv["admin_pass"])
     page.click("#gate-btn")
     page.wait_for_timeout(1200)
 

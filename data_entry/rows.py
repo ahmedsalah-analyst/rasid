@@ -6,6 +6,7 @@ import core
 from core import (_db, limiter, logger, _ce_error,
     login_required, db_required, require_table_action, _filter_allowed_tables)
 from . import bp_data
+from core import server_error
 from ._shared import *   # noqa: F401,F403 (helpers + constants)
 
 @bp_data.route("/api/table-schema")
@@ -62,7 +63,7 @@ def api_table_schema():
                 fields.append(field)
         return jsonify({"success": True, "table": table, "fields": fields}), 200
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_data.route("/api/insert-row", methods=["POST"])
@@ -122,5 +123,5 @@ def api_table_guide():
             "unique": [cols for cols in uq.values()],
         }), 200
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 

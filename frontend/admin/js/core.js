@@ -13,7 +13,8 @@ let availableTables = [];
 // ── الترجمة (عربي/إنجليزي) ──
 const ADMIN_I18N = {
     ar: {
-        usersTitle: "إدارة المستخدمين", gateBtn: "دخول", pwToggle: "إظهار/إخفاء الباسورد",
+        usersTitle: "إدارة المستخدمين", gateBtn: "تأكيد",
+        gateHint: "اكتب كلمة مرور حسابك للتأكيد — بتفضل صالحة ربع ساعة من آخر استخدام للوحة.", pwToggle: "إظهار/إخفاء الباسورد",
         logout: "خروج", addUser: "إضافة مستخدم جديد",
         lblUsername: "اسم المستخدم", lblName: "الاسم", lblPassword: "كلمة المرور",
         lblPermissions: "الصلاحيات", lblAllowedTables: "الجداول المسموحة",
@@ -49,7 +50,8 @@ const ADMIN_I18N = {
         confirmDelTitle: "تأكيد الحذف", confirmDelMsg: (u) => `متأكد إنك عايز تحذف المستخدم «${u}»؟\nالإجراء ده لا يمكن التراجع عنه.`,
     },
     en: {
-        usersTitle: "User Management", gateBtn: "Login", pwToggle: "Show/hide password",
+        usersTitle: "User Management", gateBtn: "Confirm",
+        gateHint: "Enter your account password to confirm — it stays valid for 15 minutes after your last action here.", pwToggle: "Show/hide password",
         logout: "Logout", addUser: "Add New User",
         lblUsername: "Username", lblName: "Name", lblPassword: "Password",
         lblPermissions: "Permissions", lblAllowedTables: "Allowed Tables",
@@ -128,6 +130,19 @@ function makeIconButton(iconClass, extraClass, title, dataset) {
     btn.appendChild(icon);
     return btn;
 }
+
+// ── أي طلب للوحة رجّع reauth (التأكيد خلص) → نرجّع شاشة كلمة المرور ──
+(function () {
+    const _fetch = window.fetch.bind(window);
+    window.fetch = async function (url, opts) {
+        const res = await _fetch(url, opts);
+        if (res.status === 401 && String(url).indexOf(location.pathname + "api/") === 0
+                && String(url).indexOf("api/login") < 0) {
+            try { const d = await res.clone().json(); if (d && d.reauth) showGate(); } catch (_) { /* مش JSON */ }
+        }
+        return res;
+    };
+})();
 
 // ── بوابة الدخول / الجلسة ──
 function showPanel() {

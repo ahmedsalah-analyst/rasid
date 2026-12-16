@@ -6,6 +6,7 @@ import core
 from core import (_db, limiter, logger, _ce_error,
     login_required, db_required, require_table_action, _filter_allowed_tables)
 from . import bp_data
+from core import server_error
 from ._shared import *   # noqa: F401,F403 (helpers + constants)
 
 
@@ -38,7 +39,7 @@ def api_table_activity():
         } for r in rows]
         return jsonify({"success": True, "items": items}), 200
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_data.route("/api/table-deleted")
@@ -69,7 +70,7 @@ def api_table_deleted():
         return jsonify({"success": True, "supported": True, "items": items,
                         "pk": pk[0], "pk_cols": pk}), 200
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 def restore_rows(conn, table, pk, keys) -> int:
@@ -112,7 +113,7 @@ def api_table_restore():
     except _db.RowKeyError as e:
         return _ce_error(str(e), 400)
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 class _UndoConflict(Exception):
@@ -228,7 +229,7 @@ def api_undo_last():
     except _db.RowKeyError as e:
         return _ce_error(str(e), 400)
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 def _same_value(a, b) -> bool:
@@ -285,5 +286,5 @@ def api_my_operations():
         can_undo = nxt is not None
         return jsonify({"success": True, "items": items, "can_undo": can_undo}), 200
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 

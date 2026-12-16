@@ -16,6 +16,7 @@ import core
 import lookups
 from core import _db, limiter, logger, _ce_error, login_required, db_required
 from . import bp_data
+from core import server_error
 from ._shared import (_editable_columns, _has_audit_triggers,
                       _set_audit_session, _write_app_audit, _friendly_db_error)
 
@@ -98,7 +99,7 @@ def ref_tables():
                 out.append({"name": t, "count": int(cnt)})
         return jsonify({"success": True, "tables": out}), 200
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_data.route("/api/reference/rows")
@@ -131,7 +132,7 @@ def ref_rows():
                         "rows": rows, "id_col": id_col, "label_col": label_col,
                         "editable": editable}), 200
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_data.route("/api/reference/insert", methods=["POST"])
@@ -182,7 +183,7 @@ def ref_usage():
         return jsonify({"success": True, "count": total, "breakdown": rows,
                         "label": ("" if label is None else str(label))}), 200
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_data.route("/api/reference/update", methods=["POST"])
@@ -348,11 +349,10 @@ def ref_usage_export():
         df = core.pd.DataFrame(records) if records else core.pd.DataFrame(
             columns=["الجدول", "عمود الكود", "المفتاح", "قيمة المفتاح"])
         buf = io.BytesIO()
-        with core.pd.ExcelWriter(buf, engine="openpyxl") as xw:
-            df.to_excel(xw, index=False, sheet_name="الاستخدام")
+        core.write_excel(buf, {"الاستخدام": df})
         buf.seek(0)
         fname = f"usage_{table}_{idval}.xlsx"
         return send_file(buf, as_attachment=True, download_name=fname,
                          mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)

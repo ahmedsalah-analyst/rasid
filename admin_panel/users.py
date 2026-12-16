@@ -13,7 +13,8 @@ def admin_available_tables():
         tables = [t for t in _db.get_all_tables() if not is_system_table(t)]
         return jsonify({"success": True, "tables": tables}), 200
     except Exception as e:
-        return jsonify({"success": True, "tables": [], "message": str(e)}), 200
+        logger.warning("available tables: %s", e)
+        return jsonify({"success": True, "tables": []}), 200
 
 
 @bp_admin.route("/api/users")
@@ -38,7 +39,7 @@ def admin_list_users():
         ]
         return jsonify({"success": True, "users": users}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_admin.route("/api/users", methods=["POST"])
@@ -70,7 +71,7 @@ def admin_add_user():
         from sqlalchemy import text
         from sqlalchemy.exc import IntegrityError
         with engine.begin() as conn:
-            set_audit_actor(conn, "admin-panel", ip=request.remote_addr, strict=True)
+            actor(conn)
             try:
                 conn.execute(text(
                     "INSERT INTO rasid_users (username, name, password_hash, role, allowed_tables, idle_exempt) "
@@ -82,7 +83,7 @@ def admin_add_user():
         logger.info("ADMIN_USER_ADDED username=%s by_ip=%s", username, request.remote_addr)
         return jsonify({"success": True, "message": "تم إضافة المستخدم بنجاح"}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_admin.route("/api/users/<int:user_id>", methods=["DELETE"])
@@ -95,15 +96,20 @@ def admin_delete_user(user_id):
         if engine is None:
             return _admin_error("تعذّر الاتصال بقاعدة البيانات", 503)
         from sqlalchemy import text
+        if int(user_id) == int(session.get("user_id") or 0):
+            return _admin_error("مينفعش تحذف حسابك وانت داخل بيه", 400)
         with engine.begin() as conn:
-            set_audit_actor(conn, "admin-panel", ip=request.remote_addr, strict=True)
+            if _is_last_admin(conn, user_id):
+                return _admin_error("ده آخر حساب أدمن — مينفعش يتحذف", 400)
+            actor(conn)
+            conn.execute(text("UPDATE rasid_sessions SET revoked = 1 WHERE user_id = :uid"), {"uid": user_id})
             result = conn.execute(text("DELETE FROM rasid_users WHERE user_id = :uid"), {"uid": user_id})
         if result.rowcount == 0:
             return _admin_error("المستخدم مش موجود", 404)
         logger.info("ADMIN_USER_DELETED user_id=%s by_ip=%s", user_id, request.remote_addr)
         return jsonify({"success": True, "message": "تم حذف المستخدم"}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_admin.route("/api/users/<int:user_id>/password", methods=["POST"])
@@ -123,16 +129,19 @@ def admin_change_password(user_id):
         pw_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
         from sqlalchemy import text
         with engine.begin() as conn:
-            set_audit_actor(conn, "admin-panel", ip=request.remote_addr, strict=True)
+            actor(conn)
+            # تغيير الباسورد بيقفل كل جلسات الحساب (لو حد كان سارقها، بيتطرد فوراً) — P6
             result = conn.execute(text(
-                "UPDATE rasid_users SET password_hash = :pw WHERE user_id = :uid"
+                "UPDATE rasid_users SET password_hash = :pw, session_version = session_version + 1, "
+                "failed_attempts = 0, locked_until = NULL WHERE user_id = :uid"
             ), {"pw": pw_hash, "uid": user_id})
+            conn.execute(text("UPDATE rasid_sessions SET revoked = 1 WHERE user_id = :uid"), {"uid": user_id})
         if result.rowcount == 0:
             return _admin_error("المستخدم مش موجود", 404)
         logger.info("ADMIN_PASSWORD_CHANGED user_id=%s by_ip=%s", user_id, request.remote_addr)
         return jsonify({"success": True, "message": "تم تغيير الباسورد"}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_admin.route("/api/users/<int:user_id>/tables", methods=["POST"])
@@ -148,7 +157,7 @@ def admin_update_tables(user_id):
             return _admin_error("تعذّر الاتصال بقاعدة البيانات", 503)
         from sqlalchemy import text
         with engine.begin() as conn:
-            set_audit_actor(conn, "admin-panel", ip=request.remote_addr, strict=True)
+            actor(conn)
             # bump session_version عشان جلسة المستخدم الحالية تتحدّث فورًا بالصلاحيات
             # الجديدة (الجداول متخزّنة في الكوكي) — يتطرد ويعيد الدخول بصلاحيات محدّثة
             result = conn.execute(text(
@@ -160,7 +169,7 @@ def admin_update_tables(user_id):
         logger.info("ADMIN_TABLES_UPDATED user_id=%s by_ip=%s", user_id, request.remote_addr)
         return jsonify({"success": True, "message": "تم تحديث الجداول المسموحة"}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_admin.route("/api/users/<int:user_id>/idle-exempt", methods=["POST"])
@@ -177,7 +186,7 @@ def admin_update_idle_exempt(user_id):
             return _admin_error("تعذّر الاتصال بقاعدة البيانات", 503)
         from sqlalchemy import text
         with engine.begin() as conn:
-            set_audit_actor(conn, "admin-panel", ip=request.remote_addr, strict=True)
+            actor(conn)
             result = conn.execute(text(
                 "UPDATE rasid_users SET idle_exempt = :ie WHERE user_id = :uid"
             ), {"ie": idle_exempt, "uid": user_id})
@@ -186,4 +195,40 @@ def admin_update_idle_exempt(user_id):
         logger.info("ADMIN_IDLE_EXEMPT_SET user_id=%s val=%s", user_id, idle_exempt)
         return jsonify({"success": True, "message": "تم تحديث إعفاء الخمول"}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)
+
+
+def _is_last_admin(conn, user_id) -> bool:
+    from sqlalchemy import text
+    role = conn.execute(text("SELECT role FROM rasid_users WHERE user_id = :u"), {"u": user_id}).scalar()
+    if role != "admin":
+        return False
+    return (conn.execute(text("SELECT COUNT(*) FROM rasid_users WHERE role = 'admin'")).scalar() or 0) <= 1
+
+
+@bp_admin.route("/api/users/<int:user_id>/role", methods=["POST"])
+@limiter.limit("30 per minute")
+@admin_required
+@db_required
+def admin_change_role(user_id):
+    """تغيير دور المستخدم (admin/editor/viewer) — مينفعش يشيل آخر أدمن."""
+    role = ((request.get_json(silent=True) or {}).get("role") or "").strip()
+    if role not in ADMIN_PERMISSIONS:
+        return _admin_error("الصلاحية لازم تكون admin أو editor أو viewer")
+    try:
+        engine = _db.get_engine()
+        if engine is None:
+            return _admin_error("تعذّر الاتصال بقاعدة البيانات", 503)
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            if role != "admin" and _is_last_admin(conn, user_id):
+                return _admin_error("ده آخر حساب أدمن — لازم يفضل فيه أدمن واحد على الأقل", 400)
+            actor(conn)
+            result = conn.execute(text("UPDATE rasid_users SET role = :r WHERE user_id = :uid"),
+                                  {"r": role, "uid": user_id})
+        if result.rowcount == 0:
+            return _admin_error("المستخدم مش موجود", 404)
+        logger.info("ADMIN_ROLE_CHANGED user_id=%s role=%s by=%s", user_id, role, session.get("username"))
+        return jsonify({"success": True, "message": "تم تغيير الصلاحية"}), 200
+    except Exception as e:
+        return server_error(e)

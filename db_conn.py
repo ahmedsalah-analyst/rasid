@@ -209,7 +209,8 @@ def table_info(table_name: str) -> dict:
                 "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t AND CONSTRAINT_NAME = 'PRIMARY' "
                 "ORDER BY ORDINAL_POSITION"), {"t": table_name})]
     except Exception as e:
-        raise MetadataError(f"تعذّر قراءة بنية الجدول «{table_name}»: {e}") from e
+        logger.error("table_info(%s) failed: %s", table_name, e)
+        raise MetadataError(f"تعذّر قراءة بنية الجدول «{table_name}» من القاعدة — جرّب تاني") from e
     if not rows:
         raise MetadataError(f"الجدول «{table_name}» مش موجود أو مالوش أعمدة")
     meta = {}
@@ -1085,7 +1086,8 @@ def compare_table_columns(db_table_name: str, excel_sheet_name: str, ex_source, 
             match = False
         return match, (debug if with_debug else [])
     except Exception as e:
-        return False, ["❌ compare_table_columns Error: " + str(e)]
+        logger.warning("compare_table_columns failed: %s", e)
+        return False, ["❌ تعذّر مقارنة أعمدة الملف بالجدول"]
 
 
 def export_table_to_dataframe(table_name: str) -> pd.DataFrame:

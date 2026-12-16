@@ -1,6 +1,6 @@
 // main.js — نقطة الدخول (type="module"). بيستورد كل موديولات الشِل (عشان تسجّل مستمعاتها)،
 // بيربط اختصارات لوحة المفاتيح، وبينفّذ تسلسل الإقلاع.
-import { $ } from "./core.js";
+import { $, showNotif } from "./core.js";
 import { applyLang } from "./lang.js";
 import { checkSession } from "./workspace.js";
 import { refreshUserMenu, updateMenuMeta } from "./account.js";
@@ -23,6 +23,11 @@ document.addEventListener("keydown", e => {
 
 // ── البدء ──
 applyLang();
+// لو رجعنا هنا لأن الجلسة اتقفلت من صفحة تانية (csrf.js) — نقول للمستخدم ليه
+try {
+    const why = sessionStorage.getItem("pz_logout_msg");
+    if (why) { sessionStorage.removeItem("pz_logout_msg"); showNotif(why, "info"); }
+} catch (_) { /* تجاهل */ }
 checkSession();
 refreshUserMenu();
 checkDbStatus();

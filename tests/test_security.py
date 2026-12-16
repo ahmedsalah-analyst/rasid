@@ -86,9 +86,8 @@ def test_csrf_safe_methods_never_blocked(auth_client):
 
 
 def _as_user(client, name, perm="admin"):
-    with client.session_transaction() as sess:
-        sess.update({"username": name, "user_id": 1, "name": name, "permissions": perm})
-    return client
+    from conftest import login_as
+    return login_as(client, name, perm)
 
 
 def test_login_rate_limit_is_per_account_not_shared_ip(app):
@@ -113,21 +112,6 @@ def test_rate_limit_is_per_logged_in_user(app):
     codes = [a.post("/api/profile", json={}).status_code for _ in range(21)]   # 20 per minute (الاسم فاضي → 400)
     assert 429 not in codes[:20] and codes[20] == 429
     assert b.post("/api/profile", json={}).status_code != 429
-
-
-def test_admin_panel_lockout_is_per_user(app):
-    """5 محاولات غلط على باسورد اللوحة بتقفل اليوزر ده بس، مش كل الأدمنز (نفس الـIP)."""
-    from admin_panel import _shared as adm
-    import core
-    adm._admin_login_fails.clear(); adm._admin_global_fails.clear()
-    url = f"/{core.ADMIN_PANEL_SLUG}/api/login"
-    try:
-        a, b = _as_user(app.test_client(), "adm_a"), _as_user(app.test_client(), "adm_b")
-        codes = [a.post(url, json={"password": "wrong"}).status_code for _ in range(6)]
-        assert codes[:5] == [401] * 5 and codes[5] == 429           # adm_a اتقفل
-        assert b.post(url, json={"password": "pz-unit-test-admin-pw"}).status_code == 200   # adm_b لأ
-    finally:
-        adm._admin_login_fails.clear(); adm._admin_global_fails.clear()
 
 
 def test_static_assets_are_exempt_from_rate_limit(client):

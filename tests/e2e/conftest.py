@@ -17,7 +17,6 @@ import pytest
 
 WEB_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TEST_DB = "rasid_e2e"   # لازم يبدأ بـ rasid_ (صلاحيات يوزر الاختبار)
-ADMIN_PANEL_PW = "e2eAdminPanel123"   # باسورد لوحة الأدمن في بيئة الاختبار
 # جداول ننسخ هيكلها للـ test db (بدون بيانات) — كفاية للدخول وعرض الواجهات
 _COPY_TABLES = ["units", "categories", "products", "calendar"]   # من tests/fixtures/demo_schema.sql
 
@@ -157,7 +156,6 @@ def live_server():
     env["FLASK_HTTPS"] = "0"          # عشان الكوكي تشتغل على http في الاختبار
     env["RATELIMIT_STORAGE_URI"] = "memory://"
     env["PYTHONIOENCODING"] = "utf-8"
-    env["ADMIN_PANEL_PASSWORD"] = ADMIN_PANEL_PW   # باسورد لوحة الأدمن معروف للاختبار (بدل ملف الـhash المحلي)
     proc = subprocess.Popen(
         [sys.executable, "serve.py"], cwd=WEB_DIR, env=env,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -174,7 +172,6 @@ def live_server():
             "next_admin": _next_admin,   # () → اسم حساب أدمن لسه مااتستخدمش في التشغيل ده
             "sql": _e2e_sql,
             "shots": os.environ.get("RASID_E2E_SHOTS"),   # مجلد لصور الشاشة (اختياري)             # (sql) → صفوف، على قاعدة الاختبار rasid_e2e مباشرة
-            "admin_panel_pw": ADMIN_PANEL_PW,
         }
     finally:
         # 3) تنظيف: إيقاف السيرفر + مسح قاعدة الاختبار

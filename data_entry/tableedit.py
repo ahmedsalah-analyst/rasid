@@ -18,6 +18,7 @@ from sqlalchemy import text
 import core
 from core import _db, limiter, _ce_error, login_required, db_required, require_table_action
 from . import bp_data
+from core import server_error
 from ._shared import (_DATE_TYPES, _editable_columns, _fetch_row, _filter_where, _has_audit_triggers,
                       _normalize_enum_values, _set_audit_session, _write_app_audit)
 
@@ -84,7 +85,7 @@ def api_table_rows():
                         "total": int(total), "page": page, "page_size": page_size,
                         "pages": (int(total) + page_size - 1) // page_size}), 200
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_data.route("/api/table-editcols")
@@ -102,7 +103,7 @@ def api_table_editcols():
                         "editable": [c for c in editable if c not in pk],
                         "soft_delete": "is_deleted" in _db.get_table_columns(table)}), 200
     except Exception as e:
-        return _ce_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_data.route("/api/update-row", methods=["POST"])

@@ -50,7 +50,17 @@ tools/          make_icon.py (أيقونة راصد الافتراضية)
 
 `RASID_DATA_DIR` — مجلد البيانات (config.json، .secret_key، logs، cache)
 `RASID_DB_HOST/PORT/NAME/USER/PASSWORD` — الاتصال بالقاعدة (بتغلب config.json)
-`FLASK_SECRET_KEY` · `ADMIN_PANEL_PASSWORD` · `FLASK_HTTPS=1` (كوكي آمن، لازم مع HTTPS)
-`IDLE_TIMEOUT_SECONDS` (افتراضي 1800) · `HOST` · `PORT` · `THREADS` (افتراضي 8) · `LOG_LEVEL`
+`FLASK_SECRET_KEY` · `FLASK_HTTPS=1` (كوكي آمن، لازم مع HTTPS)
+`RASID_TRUST_PROXY=1` — بس لو فيه proxy موثوق قدّام راصد بيضيف X-Forwarded-For بنفسه
+`SESSION_MAX_HOURS` (افتراضي 12) · `IDLE_TIMEOUT_SECONDS` (افتراضي 1800) · `REAUTH_WINDOW_SECONDS` (افتراضي 900)
+`LOGIN_LOCKOUT_THRESHOLD` (5) · `LOGIN_LOCKOUT_MINUTES` (15) · `HOST` · `PORT` · `THREADS` (8) · `LOG_LEVEL`
+
+## الأمان باختصار
+
+- لوحة الأدمن على `/admin/`: حساب بدور admin + إعادة كتابة كلمة مروره (صالحة ربع ساعة من آخر استخدام).
+- كل طلب API بيتراجع على `rasid_sessions` و`session_version`؛ لو القاعدة مش بترد الطلب بيترفض.
+- قفل المحاولات الغلط بيطبّق على الأجهزة الغريبة بس (كوكي `rasid_dev` بعد أي دخول ناجح).
+- الأخطاء غير المتوقّعة: `core.server_error(e)` — رقم مرجع للمستخدم والتفاصيل في اللوج.
+- أي ملف Excel بيطلع من راصد: `core.write_excel` / `core.excel_bytes` (النص اللي بيبدأ بـ = بيفضل نص).
 
 اللوجات في `<مجلد البيانات>/logs/app.log` — بتتدوّر عند 5MB × 10 ملفات.

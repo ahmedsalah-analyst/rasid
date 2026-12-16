@@ -139,13 +139,3 @@ def frontend_static(top, filename):
     if top == "admin" and not (is_logged_in() and session.get("permissions") == "admin"):
         return jsonify({"message": "غير مصرّح"}), 401
     return send_from_directory(_PUBLIC_ASSET_DIRS[top], filename)
-
-
-# ملفات ثابتة عامة (بامتدادات مسموحة فقط — يمنع تسريب كود السيرفر أو ملفات الأسرار)
-@bp_pages.route("/<path:filename>")
-@limiter.exempt
-def static_files(filename):
-    ext = os.path.splitext(filename)[1].lower()
-    if ext not in _STATIC_EXTENSIONS:
-        return jsonify({"message": "Not found"}), 404
-    return send_from_directory(BASE_DIR, filename)

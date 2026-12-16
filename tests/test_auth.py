@@ -23,7 +23,7 @@ def test_me_when_logged_in(auth_client):
     assert res.status_code == 200
     body = res.get_json()
     assert body["logged_in"] is True
-    assert body["name"] == "Test User"
+    assert body["name"] == "testuser"
 
 
 def test_workspace_has_only_generic_items(auth_client):
@@ -55,8 +55,10 @@ def test_login_wrong_creds_when_db_unavailable(client, mocker):
 
 
 def test_login_success_real_db(client, mocker):
+    from conftest import ensure_user
+    uid = ensure_user("ahmed", "viewer")
     mocker.patch("app.config.verify_user", return_value={
-        "status": "ok", "name": "Ahmed", "permissions": "viewer",
+        "status": "ok", "user_id": uid, "name": "Ahmed", "permissions": "viewer",
     })
     res = client.post("/api/login", json={"username": "ahmed", "password": "x"})
     assert res.status_code == 200

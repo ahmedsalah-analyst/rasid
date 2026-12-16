@@ -28,7 +28,20 @@
             if (!headers.has("X-CSRF-Token")) headers.set("X-CSRF-Token", _csrfToken());
             init.headers = headers;
         }
-        return _origFetch.call(this, input, init);
+        const p = _origFetch.call(this, input, init);
+        // الجلسة اتقفلت (خروج من جهاز تاني / تغيير كلمة المرور / انتهت مدتها) → صفحة الدخول
+        if (sameOrigin && url.indexOf("/api/") >= 0) {
+            p.then(function (res) {
+                if (res.status !== 401) return;
+                res.clone().json().then(function (d) {
+                    if (d && (d.revoked || d.idle || d.expired)) {
+                        try { sessionStorage.setItem("pz_logout_msg", d.message || ""); } catch (_) { /* تجاهل */ }
+                        try { window.top.location.href = "/"; } catch (_) { window.location.href = "/"; }
+                    }
+                }).catch(function () { /* مش JSON */ });
+            }).catch(function () { /* خطأ شبكة — اللي نادى بيتعامل معاه */ });
+        }
+        return p;
     };
 
     // مساعد: POST بجسم JSON — نفس fetch بالظبط (والتوكن بيتضاف من الغلاف فوق)

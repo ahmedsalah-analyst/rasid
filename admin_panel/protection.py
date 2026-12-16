@@ -62,7 +62,7 @@ def admin_protection_status():
         return jsonify({"success": True, "tables": tables, "audit_problems": problems,
                         "power_bi_warning": _POWER_BI_WARNING}), 200
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)
 
 
 @bp_admin.route("/api/protection/soft-delete", methods=["POST"])
@@ -146,4 +146,4 @@ def admin_set_audit():
     except audit_setup.AuditSetupError as e:
         return _admin_error(str(e), 400)
     except Exception as e:
-        return _admin_error(str(e), 500)
+        return server_error(e)

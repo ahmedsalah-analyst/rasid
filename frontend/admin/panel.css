@@ -330,3 +330,4 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .perm-badge.perm-editor { background: rgba(16, 185, 129, .15); color: #059669; }
 .perm-badge.perm-viewer { background: rgba(148, 163, 184, .18); color: var(--text-muted); }
 #prot-table td input[type="checkbox"] { width: auto; vertical-align: middle; }
+.gate-hint { font-size: .85rem; color: var(--text-muted); margin: 0 0 12px; line-height: 1.6; }

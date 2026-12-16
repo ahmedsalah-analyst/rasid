@@ -98,7 +98,6 @@ os.environ.update({
     "RASID_DB_PASSWORD": APP_PASSWORD,
     "FLASK_HTTPS": "0",
     "FLASK_SECRET_KEY": "rasid-test-secret",          # never write .secret_key into the repo
-    "ADMIN_PANEL_PASSWORD": "pz-unit-test-admin-pw",  # never write the admin hash file
     "RATELIMIT_STORAGE_URI": "memory://",
 })
 
@@ -151,35 +150,64 @@ def client(app):
     return app.test_client()
 
 
+TEST_PASSWORD = "Test-Pass-123!"
+_user_ids: dict = {}
+
+
+def ensure_user(username, role="admin", allowed_tables=""):
+    """حساب حقيقي في rasid_users (بيتعمل مرة واحدة)، والدور والجداول بيتظبطوا كل مرة."""
+    import bcrypt
+    from sqlalchemy import text
+    eng = app_module._db.get_engine()
+    with eng.begin() as c:
+        uid = c.execute(text("SELECT user_id FROM rasid_users WHERE username = :u"), {"u": username}).scalar()
+        if uid is None:
+            h = bcrypt.hashpw(TEST_PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
+            uid = c.execute(text("INSERT INTO rasid_users (username, name, password_hash, role, allowed_tables) "
+                                 "VALUES (:u, :n, :h, :r, :t)"),
+                            {"u": username, "n": username, "h": h, "r": role, "t": allowed_tables}).lastrowid
+        else:
+            c.execute(text("UPDATE rasid_users SET role = :r, allowed_tables = :t, failed_attempts = 0, "
+                           "locked_until = NULL WHERE user_id = :i"), {"r": role, "t": allowed_tables, "i": uid})
+    return int(uid)
+
+
+def login_as(client, username, role="admin", allowed_tables="", reauth=False):
+    """جلسة حقيقية (متسجّلة في rasid_sessions) — زي دخول فعلي بالظبط بس من غير صفحة الدخول."""
+    import time
+    from sqlalchemy import text
+    import account
+    uid = ensure_user(username, role, allowed_tables)
+    sid, sver = account.create_session(uid, "127.0.0.1", "pytest")
+    with app_module._db.get_engine().connect() as c:
+        last = c.execute(text("SELECT COALESCE(MAX(id), 0) FROM rasid_audit_log")).scalar()
+    now = int(time.time())
+    with client.session_transaction() as sess:
+        sess.clear()
+        sess.update({"username": username, "user_id": uid, "name": username, "permissions": role,
+                     "allowed_tables": allowed_tables, "sid": sid, "sver": sver, "login_at": now,
+                     "last_seen": now, "login_audit_id": int(last)})
+        if reauth:
+            sess["reauth_at"] = time.time()
+    return client
+
+
+@pytest.fixture(name="login_as")
+def _login_as_fixture():
+    return login_as
+
+
 @pytest.fixture
 def auth_client(client):
-    """يوزر admin بشكل افتراضي — بيشوف كل الجداول وعنده كل الصلاحيات، عشان
-    الاختبارات العامة (اللي مش بتختبر الصلاحيات نفسها) تفضل شغالة زي الأول."""
-    with client.session_transaction() as sess:
-        sess["username"] = "testuser"
-        sess["user_id"] = 1
-        sess["name"] = "Test User"
-        sess["permissions"] = "admin"
-    return client
+    """أدمن — بيشوف كل الجداول وعنده كل الصلاحيات."""
+    return login_as(client, "testuser", "admin")
 
 
 @pytest.fixture
 def viewer_client(client):
-    with client.session_transaction() as sess:
-        sess["username"] = "testviewer"
-        sess["user_id"] = 2
-        sess["name"] = "Test Viewer"
-        sess["permissions"] = "viewer"
-        sess["allowed_tables"] = "products, المنتجات"
-    return client
+    return login_as(client, "testviewer", "viewer", "products, المنتجات")
 
 
 @pytest.fixture
 def editor_client(client):
-    with client.session_transaction() as sess:
-        sess["username"] = "testeditor"
-        sess["user_id"] = 3
-        sess["name"] = "Test Editor"
-        sess["permissions"] = "editor"
-        sess["allowed_tables"] = "products, المنتجات"
-    return client
+    return login_as(client, "testeditor", "editor", "products, المنتجات")

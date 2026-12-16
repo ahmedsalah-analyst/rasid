@@ -41,10 +41,11 @@ def make_table(db_server):
     root.close()
 
 
-def _admin(client, uid=1):
-    with client.session_transaction() as s:
-        s.update({"username": "tester", "user_id": uid, "name": "T", "permissions": "admin"})
-    return client
+from conftest import login_as   # noqa: E402  (جلسة حقيقية متسجّلة)
+
+
+def _admin(client, username="tester"):
+    return login_as(client, username, "admin")
 
 
 # ── رفع Excel: الكل أو لا شيء ────────────────────────────────────────────────
@@ -200,12 +201,8 @@ def test_edit_is_refused_if_someone_changed_the_row(client, make_table):
 
 
 # ── التراجع ──────────────────────────────────────────────────────────────────
-def _session_after_login(client, uid=1):
-    with db_conn.get_engine().connect() as c:
-        last = c.execute(text("SELECT COALESCE(MAX(id), 0) FROM rasid_audit_log")).scalar()
-    with client.session_transaction() as s:
-        s.update({"username": "tester", "user_id": uid, "name": "T", "permissions": "admin", "login_audit_id": int(last)})
-    return client
+def _session_after_login(client):
+    return login_as(client, "tester", "admin")
 
 
 def test_undo_reverts_own_edit(client, make_table):
@@ -241,10 +238,10 @@ def test_failed_operation_is_logged_with_database_time(make_table):
 
 def test_failure_shows_up_in_notifications(client, make_table):
     t = make_table("id INT PRIMARY KEY, qty INT")
-    _admin(client, uid=4242)
+    _admin(client, "notif.user")
     with client.session_transaction() as s:
-        s["username"] = "notif.user"
-    db_conn.upload_dataframe_to_table(pd.DataFrame({"id": [1], "qty": ["x"]}), t, created_by=4242, username="notif.user")
+        uid = s["user_id"]
+    db_conn.upload_dataframe_to_table(pd.DataFrame({"id": [1], "qty": ["x"]}), t, created_by=uid, username="notif.user")
     items = client.get("/api/notifications").get_json()["items"]
     assert any(i["type"] == "error" and t in i["text"] for i in items)
 
@@ -252,14 +249,11 @@ def test_failure_shows_up_in_notifications(client, make_table):
 # ── حماية الجداول من لوحة الأدمن: الحذف القابل للاسترجاع + سجل التعديلات ─────
 import core   # noqa: E402
 
-SLUG = core.ADMIN_PANEL_SLUG
+SLUG = core.ADMIN_URL_PREFIX.strip("/")
 
 
 def _panel_admin(client):
-    _admin(client)
-    with client.session_transaction() as s:
-        s["admin_authenticated"] = True
-    return client
+    return login_as(client, "tester", "admin", reauth=True)
 
 
 @pytest.fixture
