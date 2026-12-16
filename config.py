@@ -2,7 +2,6 @@
 P Zone - إعدادات الاتصال بقاعدة البيانات (MySQL)
 ==================================================
 """
-import json
 import logging
 import os
 import sys
@@ -21,44 +20,16 @@ except ImportError:
 # مبنعملوش هنا عشان ميتكررش.
 logger = logging.getLogger(__name__)
 
-# ── إعدادات الاتصال: بتتقرا من نفس db_config.json اللي بيستخدمه db_conn.py
-#    (مشروع الـ uploader) — مصدر واحد بس لبيانات الاتصال، عشان محدش يضطر
-#    يكتبها مرتين في مكانين مختلفين ويحصل تعارض بينهم ──
-_CONFIG_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "excel_sqlserver-uploader", "db_config.json"
-)
-
-def _load_db_config() -> dict:
-    try:
-        if os.path.exists(_CONFIG_PATH):
-            with open(_CONFIG_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
-    except Exception as e:
-        logger.warning("_load_db_config error: %s", e)
-    return {}
-
-# ── مصدر واحد لإعدادات الاتصال ──
-# بدل ما نكرّر منطق قراءة (متغيرات البيئة + الملف) هنا وفي db_conn.py، بنعيد استخدام
-# قيم db_conn مباشرةً (هو بيقرا نفس الـ env vars + نفس db_config.json). لو db_conn مش
-# متاح لأي سبب، بنرجع للقراءة المحلية كـ fallback.
-_UPLOADER_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "excel_sqlserver-uploader"))
-if _UPLOADER_DIR not in sys.path:
-    sys.path.insert(0, _UPLOADER_DIR)
-try:
-    import db_conn as _dbc
-    DEFAULT_SERVER_NAME   = _dbc.DEFAULT_SERVER_NAME
-    DEFAULT_DATABASE_NAME = _dbc.DEFAULT_DATABASE_NAME
-    DEFAULT_PORT          = _dbc.DEFAULT_PORT
-    DEFAULT_USERNAME      = _dbc.DEFAULT_USERNAME
-    DEFAULT_PASSWORD      = _dbc.DEFAULT_PASSWORD
-except Exception as _e:  # fallback: قراءة محلية لو db_conn مش متاح
-    logger.warning("config: could not reuse db_conn config (%s) — reading locally", _e)
-    _cfg = _load_db_config()
-    DEFAULT_SERVER_NAME   = os.environ.get("PZ_DB_SERVER")   or _cfg.get("server",   "pzsql")
-    DEFAULT_DATABASE_NAME = os.environ.get("PZ_DB_DATABASE") or _cfg.get("database", "project_costing")
-    DEFAULT_PORT          = int(os.environ.get("PZ_DB_PORT") or _cfg.get("port") or 3306)
-    DEFAULT_USERNAME      = os.environ.get("PZ_DB_USERNAME") or _cfg.get("username", "")
-    DEFAULT_PASSWORD      = os.environ.get("PZ_DB_PASSWORD") or _cfg.get("password", "")
+# ── مصدر واحد لإعدادات الاتصال: db_conn.py اللي في نفس المشروع ──
+# (كان فيه هنا استيراد من مجلد ../excel_sqlserver-uploader المجاور، فملف من خارج
+# المشروع كان ممكن يحل محل ملف المشروع. اتشال في R0.)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import db_conn as _dbc  # noqa: E402
+DEFAULT_SERVER_NAME   = _dbc.DEFAULT_SERVER_NAME
+DEFAULT_DATABASE_NAME = _dbc.DEFAULT_DATABASE_NAME
+DEFAULT_PORT          = _dbc.DEFAULT_PORT
+DEFAULT_USERNAME      = _dbc.DEFAULT_USERNAME
+DEFAULT_PASSWORD      = _dbc.DEFAULT_PASSWORD
 
 USERS_TABLE     = "app_users"
 USERNAME_COLUMN = "Username"

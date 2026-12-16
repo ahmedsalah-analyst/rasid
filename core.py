@@ -14,7 +14,6 @@ import logging
 import os
 import re
 import secrets
-import sys
 import tempfile
 import threading
 import time
@@ -48,10 +47,7 @@ if not any(isinstance(h, RotatingFileHandler) for h in _root_logger.handlers):
 
 logger = logging.getLogger("app")
 
-# ── استيراد db_conn من مشروع الـ uploader ──
-_UPLOADER_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "excel_sqlserver-uploader"))
-if os.path.isdir(_UPLOADER_PATH):
-    sys.path.insert(0, _UPLOADER_PATH)
+# ── db_conn: ملف المشروع نفسه فقط (الاستيراد من مجلد الـ uploader المجاور اتشال في R0) ──
 try:
     import db_conn as _db
     import pandas as pd

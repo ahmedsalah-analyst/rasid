@@ -1,11 +1,9 @@
 """
-Fixtures لاختبارات الفرونت (E2E) — بتشغّل نسخة منفصلة من التطبيق على قاعدة بيانات
-اختبار مؤقتة (project_costing_test) بتتعمل وتتمسح تلقائياً، عشان الاختبارات
-ماتلمسش الداتا الحقيقية إطلاقاً.
+Fixtures لاختبارات الفرونت (E2E) — بتشغّل نسخة منفصلة من التطبيق على قاعدة اختبار
+(rasid_e2e) جوّه سيرفر قاعدة البيانات المؤقت اللي tests/conftest.py بيشغّله على الجهاز نفسه.
+مفيش أي اتصال بسيرفر خارجي: القاعدة الأصلية والمؤقتة الاتنين على 127.0.0.1 وبيتمسحوا آخر التشغيل.
 
-بتتشغّل بس لما E2E=1 (عشان ماتبطّأش الـ pytest العادي)، ومحتاجة:
-  - متغيرات اتصال الداتابيز (PZ_DB_*) موجودة
-  - playwright متثبّت
+بتتشغّل بس لما E2E=1 (عشان ماتبطّأش الـ pytest العادي)، ومحتاجة playwright متثبّت.
 
 التشغيل:  E2E=1 pytest tests/e2e
 """
@@ -18,7 +16,7 @@ import time
 import pytest
 
 WEB_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-TEST_DB = "project_costing_test"
+TEST_DB = "rasid_e2e"   # لازم يبدأ بـ rasid_ (صلاحيات يوزر الاختبار)
 ADMIN_PANEL_PW = "e2eAdminPanel123"   # باسورد لوحة الأدمن في بيئة الاختبار
 # جداول ننسخ هيكلها للـ test db (بدون بيانات) — كفاية للدخول وعرض الواجهات
 _COPY_TABLES = ["app_users", "audit_log", "schema_migrations", "data", "المشاريع", "dimdate", "التحليل النهائي"]

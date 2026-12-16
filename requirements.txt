@@ -1,16 +1,14 @@
-flask
-flask-limiter
-pandas
-sqlalchemy
-bcrypt
-openpyxl
-
-# MySQL support
-pymysql
-
-# Production WSGI server (بدل خادم التطوير app.run)
-waitress
-
-# ضغط الردود + كاش (استبدال gzip/كاش يدوي)
-flask-compress
-flask-caching
+# Direct runtime dependencies, pinned to the versions the test suite passes on.
+# The full set including transitive packages is in requirements-lock.txt.
+Flask==3.1.3
+Flask-Limiter==4.1.1
+Flask-Compress==1.26
+Flask-Caching==2.5.1
+SQLAlchemy==2.1.10
+PyMySQL==1.2.4
+bcrypt==5.1.0
+pandas==3.1.2
+numpy==2.5.5
+python-dateutil==4.0.0
+openpyxl==3.1.5
+waitress==3.0.2

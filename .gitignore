@@ -19,3 +19,6 @@ start.bat
 _backup_*/
 .reports_cache.json
 *.secret_key
+
+# test runs never leave files behind, but just in case
+rasid_test_*/

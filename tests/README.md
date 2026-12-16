@@ -1,0 +1,19 @@
+# تشغيل الاختبارات
+
+```
+pip install -r requirements-dev.txt
+pytest
+```
+
+- كل تشغيل بيبدأ **سيرفر قاعدة بيانات مؤقت** على `127.0.0.1` بمنفذ عشوائي ومجلد بيانات جديد، ويمسحه في الآخر.
+  مفيش أي ملف إعدادات أو خدمة MySQL متثبّتة بتتلمس.
+- فيه **حارس شبكة** بيرفض أي اتصال أو بحث عن اسم سيرفر بره الجهاز، فمستحيل اختبار يوصل لسيرفر شركة حتى بالغلط.
+- الافتراضي MySQL 8. لـ MariaDB:
+  `set RASID_TEST_DB=mariadb` و`set RASID_MARIADBD=<مسار mariadbd.exe>`.
+- لو `mysqld.exe` مش في مكانه الافتراضي (`C:\Program Files\MySQL\MySQL Server 8.0\bin`)، حدّد مكانه بـ `RASID_MYSQLD`.
+- اختبارات المتصفح: `set E2E=1` ثم `pytest tests/e2e` (محتاجة `playwright`).
+
+ملفات الأساس:
+- `tests/_dbserver.py`: تشغيل وإيقاف السيرفر المؤقت.
+- `tests/fixtures/system_schema.sql`: جداول النظام.
+- `tests/fixtures/legacy_pzone.sql`: بيانات وهمية لاختبارات P-Zone القديمة، وهتتشال في R1.

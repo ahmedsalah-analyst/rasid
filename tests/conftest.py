@@ -1,165 +1,127 @@
 """
-عزل التستات: قبل استيراد app بنبني قاعدة اختبار مؤقتة (project_costing_unittest)
-بنسخ هياكل الجداول + triggers الإنتاج + بذرة صغيرة، ونوجّه PZ_DB_DATABASE ليها،
-وبنمسحها آخر الجلسة. كده `pytest` آمن افتراضياً — مايلمسش الإنتاج ولا يحتاج أي env.
+Test isolation: every test run gets its own throwaway database server.
 
-لو PZ_DB_DATABASE متظبّط مسبقاً (تشغيل يدوي على قاعدة معيّنة) بنحترمه ومنعملش عزل.
-لو الاتصال بالسيرفر فشل بنكمّل بالإعداد الافتراضي (التستات اللي محتاجة DB بتتخطّى).
+Before the app is imported we start MySQL (or MariaDB) from tests/_dbserver.py on a free
+port of 127.0.0.1 with a fresh data directory, load the fixture schema, and point every
+PZ_DB_* variable at it. The server and its data are deleted when the run ends.
+
+On top of that, a network guard refuses any socket connection or name lookup that is not
+for this machine, so no test can reach a company server even by mistake.
+
+Choose the server with RASID_TEST_DB=mysql (default) or RASID_TEST_DB=mariadb.
+Binaries: see tests/_dbserver.py (RASID_MYSQLD / RASID_MARIADBD).
 """
+import atexit
 import os
+import shutil
+import socket
 import sys
-import json
+import tempfile
+from pathlib import Path
 
 import pytest
 
-_WEB_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, _WEB_DIR)
+_TESTS_DIR = Path(__file__).resolve().parent
+_WEB_DIR = _TESTS_DIR.parent
+sys.path.insert(0, str(_WEB_DIR))
+sys.path.insert(0, str(_TESTS_DIR))
 
-# كاش التستات في مجلد مؤقت — عشان التستات ماتكتبش أبدًا في كاش الإنتاج (.cache)
-# (reports بيعمل cache.set للـpayload؛ من غير ده التست يلوّث لوحة الإنتاج بداتا فاضية)
-import tempfile as _tempfile
-os.environ.setdefault("PZ_CACHE_DIR", _tempfile.mkdtemp(prefix="pz_test_cache_"))
-
-# باسورد أدمن ثابت للتست (في الذاكرة) — عشان استيراد admin_panel وقت الـimport ماياخدش
-# ولا يكتب ملف باسورد الأدمن الإنتاجي (.admin_panel_password_hash) لو حصل واتمسح.
-os.environ.setdefault("ADMIN_PANEL_PASSWORD", "pz-unit-test-admin-pw")
-
-_TEST_DB = "project_costing_unittest"
-# الجداول اللي التستات (تقارير/تكامل) بتقراها — ننسخ هياكلها لو موجودة في الأصل
-_COPY_TABLES = [
-    "app_users", "audit_log", "schema_migrations", "user_sessions",
-    "dimdate", "المشاريع", "التحليل النهائي", "شجرة الحسابات",
-    "المقاولين", "client_invoice",
-]
-_isolated = False
-_conn_params = None
+# ── 1) network guard: only this machine ──────────────────────────────────────
+_LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "0.0.0.0"}
+_orig_connect = socket.socket.connect
+_orig_connect_ex = socket.socket.connect_ex
+_orig_getaddrinfo = socket.getaddrinfo
 
 
-def _dummy(dtype, i):
-    """قيمة وهمية مناسبة لنوع العمود (عشان نملأ الأعمدة NOT NULL بأمان).
-    قيم رقمية صغيرة (i+1) عشان ماتتجاوزش مدى tinyint، ومتمايزة للمفاتيح."""
-    d = (dtype or "").lower()
-    if d == "year":
-        return 2000 + i
-    if any(x in d for x in ("int", "bit", "bool")):
-        return i + 1
-    if any(x in d for x in ("decimal", "double", "float", "numeric", "real")):
-        return 10.0 + i
-    if d == "date" or "datetime" in d or "timestamp" in d:
-        return "2020-01-%02d" % (1 + (i % 28))
-    if d == "time":
-        return "00:00:00"
-    return "x%d" % i
+class ExternalConnectionBlocked(ConnectionRefusedError):
+    pass
 
 
-def _seed(cur, db, table, nrows, overrides_list):
-    """بيدرج nrows صف ببيانات وهمية (بيتخطى الأعمدة المحسوبة/التلقائية)، مع overrides لكل صف."""
-    cur.execute(
-        "SELECT COLUMN_NAME, DATA_TYPE, EXTRA FROM information_schema.COLUMNS "
-        "WHERE TABLE_SCHEMA=%s AND TABLE_NAME=%s ORDER BY ORDINAL_POSITION", (db, table))
-    cols = cur.fetchall()
-    insert_cols = [(n, dt) for (n, dt, extra) in cols
-                   if "GENERATED" not in (extra or "").upper() and "auto_increment" not in (extra or "")]
-    for i in range(nrows):
-        vals = {n: _dummy(dt, i) for (n, dt) in insert_cols}
-        if i < len(overrides_list):
-            vals.update(overrides_list[i])
-        cols_sql = ", ".join(f"`{k}`" for k in vals)
-        ph = ", ".join(["%s"] * len(vals))
-        try:
-            cur.execute(f"INSERT INTO `{db}`.`{table}` ({cols_sql}) VALUES ({ph})", list(vals.values()))
-        except Exception:
-            pass   # قيد schema (unique/fk) رفض الصف الوهمي — نتخطاه بدون ما نكسر الإعداد
+def _check_addr(address):
+    if isinstance(address, tuple) and address and str(address[0]) not in _LOCAL_HOSTS:
+        raise ExternalConnectionBlocked(f"tests may only connect to this machine, not {address[0]!r}")
 
 
-def _setup_test_db(conn, src_db, test_db):
-    cur = conn.cursor()
-    cur.execute(f"DROP DATABASE IF EXISTS `{test_db}`")
-    cur.execute(f"CREATE DATABASE `{test_db}` CHARACTER SET utf8mb4")
-    # 1) نسخ هياكل الجداول الموجودة
-    copied = []
-    for t in _COPY_TABLES:
-        try:
-            cur.execute(f"CREATE TABLE `{test_db}`.`{t}` LIKE `{src_db}`.`{t}`")
-            copied.append(t)
-        except Exception:
-            pass   # الجدول مش موجود أو مش BASE TABLE (view) — نتعامل معاه تحت
-    # «التحليل النهائي» في الإنتاج VIEW (مبنية من جداول تانية) — CREATE TABLE LIKE بيفشل عليها.
-    # التستات محتاجاها كجدول فيه 4 أعمدة بس (اللي بيقراها reports) — نعمل stub بسيط.
-    if "التحليل النهائي" not in copied:
-        try:
-            cur.execute(
-                f"CREATE TABLE `{test_db}`.`التحليل النهائي` ("
-                "`كود المشروع` VARCHAR(50) NULL, `اجمالي التكلفة` DECIMAL(18,2) NULL, "
-                "`كود تفاصيل التكاليف` VARCHAR(50) NULL, `تاريخ القيد` DATE NULL, "
-                "`is_deleted` TINYINT NOT NULL DEFAULT 0) CHARACTER SET utf8mb4")
-            copied.append("التحليل النهائي")
-        except Exception:
-            pass
-    conn.commit()
-    # 2) نسخ triggers الإنتاج للجداول المنسوخة (كلها بتكتب audit_log فقط)
-    try:
-        cur.execute(
-            "SELECT TRIGGER_NAME, EVENT_MANIPULATION, ACTION_TIMING, EVENT_OBJECT_TABLE, ACTION_STATEMENT "
-            "FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=%s", (src_db,))
-        for name, evt, timing, tbl, stmt in cur.fetchall():
-            if tbl not in copied:
-                continue
-            try:
-                cur.execute(f"DROP TRIGGER IF EXISTS `{test_db}`.`{name}`")
-                cur.execute(f"CREATE TRIGGER `{test_db}`.`{name}` {timing} {evt} ON `{test_db}`.`{tbl}` FOR EACH ROW {stmt}")
-                conn.commit()
-            except Exception:
-                conn.rollback()
-    except Exception:
-        pass
-    # 3) بذرة صغيرة: «شجرة الحسابات» (فيها صف محذوف عشان اختبار soft-delete يفرق فعلاً) + dimdate
-    if "شجرة الحسابات" in copied:
-        _seed(cur, test_db, "شجرة الحسابات", 3,
-              [{"is_deleted": 0}, {"is_deleted": 0}, {"is_deleted": 1}])
-    if "dimdate" in copied:
-        _seed(cur, test_db, "dimdate", 2, [{}, {}])
-    conn.commit()
-    cur.close()
+def _guarded_connect(self, address):
+    _check_addr(address)
+    return _orig_connect(self, address)
 
 
-# نعزل دايماً لتستات الـunit، ما عدا:
-#   - تشغيل E2E=1 (اختبارات الفرونت بتدير قاعدتها بنفسها في tests/e2e/conftest.py)
-#   - PZ_TEST_NO_ISOLATION=1 (مخرج طوارئ: شغّل على القاعدة اللي PZ_DB_DATABASE بيشاور ليها)
-# ملاحظة: مصدر الـschema هو قاعدة الإنتاج من db_config.json (قراءة فقط)، حتى لو
-# PZ_DB_DATABASE كان متظبّط لقاعدة تانية — بنبني نسخة اختبار مؤقتة ونشتغل عليها.
-if os.environ.get("E2E") != "1" and os.environ.get("PZ_TEST_NO_ISOLATION") != "1":
-    try:
-        import pymysql
-        _cfg_path = os.path.join(os.path.dirname(_WEB_DIR), "excel_sqlserver-uploader", "db_config.json")
-        _c = json.load(open(_cfg_path, encoding="utf-8"))
-        _conn_params = dict(host=_c.get("server", "pzsql"), user=_c.get("username", ""),
-                            password=_c.get("password", ""), port=int(_c.get("port", 3306) or 3306))
-        _src_db = _c.get("database", "project_costing")
-        _conn = pymysql.connect(**_conn_params)
-        _setup_test_db(_conn, _src_db, _TEST_DB)
-        _conn.close()
-        os.environ["PZ_DB_DATABASE"] = _TEST_DB
-        os.environ.setdefault("RATELIMIT_STORAGE_URI", "memory://")
-        _isolated = True
-    except Exception as _e:
-        print(f"[conftest] isolation setup skipped ({_e}) - tests use default DB", file=sys.stderr)
+def _guarded_connect_ex(self, address):
+    _check_addr(address)
+    return _orig_connect_ex(self, address)
 
-import app as app_module   # noqa: E402  (لازم بعد ضبط PZ_DB_DATABASE)
+
+def _guarded_getaddrinfo(host, *args, **kwargs):
+    if host is not None and str(host) not in _LOCAL_HOSTS:
+        raise socket.gaierror(f"tests may not resolve external host {host!r}")
+    return _orig_getaddrinfo(host, *args, **kwargs)
+
+
+socket.socket.connect = _guarded_connect
+socket.socket.connect_ex = _guarded_connect_ex
+socket.getaddrinfo = _guarded_getaddrinfo
+
+# ── 2) throwaway database server ─────────────────────────────────────────────
+from _dbserver import TempServer, find_server, run_sql_file  # noqa: E402
+
+TEST_DB = "rasid_test"
+APP_USER, APP_PASSWORD = "rasid_app", "Rasid-Test-Pass-1"
+_KIND = os.environ.get("RASID_TEST_DB", "mysql").lower()
+_binary = find_server(_KIND)
+if _binary is None:
+    raise pytest.UsageError(
+        f"No {_KIND} server binary found for the tests. Install MySQL 8 / MariaDB, "
+        f"or set RASID_MYSQLD / RASID_MARIADBD to mysqld.exe / mariadbd.exe.")
+
+SERVER = TempServer(_KIND, _binary).start()
+atexit.register(SERVER.stop)   # also covers crashes and Ctrl+C
+
+_root = SERVER.root()
+with _root.cursor() as _cur:
+    _cur.execute(f"CREATE DATABASE `{TEST_DB}` CHARACTER SET utf8mb4")
+    _cur.execute(f"CREATE USER '{APP_USER}'@'%' IDENTIFIED BY '{APP_PASSWORD}'")
+    # the app user owns every rasid_* database (e2e creates its own) and nothing else
+    _cur.execute(f"GRANT ALL PRIVILEGES ON `rasid\\_%`.* TO '{APP_USER}'@'%'")
+    _cur.execute(f"USE `{TEST_DB}`")
+run_sql_file(_root, _TESTS_DIR / "fixtures" / "system_schema.sql")
+run_sql_file(_root, _TESTS_DIR / "fixtures" / "legacy_pzone.sql")
+_root.close()
+
+os.environ.update({
+    "PZ_DB_SERVER": "127.0.0.1",
+    "PZ_DB_PORT": str(SERVER.port),
+    "PZ_DB_DATABASE": TEST_DB,
+    "PZ_DB_USERNAME": APP_USER,
+    "PZ_DB_PASSWORD": APP_PASSWORD,
+    "FLASK_HTTPS": "0",
+    "FLASK_SECRET_KEY": "rasid-test-secret",          # never write .secret_key into the repo
+    "ADMIN_PANEL_PASSWORD": "pz-unit-test-admin-pw",  # never write the admin hash file
+    "RATELIMIT_STORAGE_URI": "memory://",
+})
+_CACHE_DIR = tempfile.mkdtemp(prefix="rasid_test_cache_")
+os.environ["PZ_CACHE_DIR"] = _CACHE_DIR   # report cache of the legacy dashboard; removed at the end
+
+import app as app_module   # noqa: E402  (must come after the PZ_DB_* variables above)
+
+
+def pytest_report_header(config):
+    return f"database: temporary {_KIND} {SERVER.version} on 127.0.0.1:{SERVER.port} (deleted after the run)"
 
 
 def pytest_sessionfinish(session, exitstatus):
-    """مسح قاعدة الاختبار المؤقتة آخر الجلسة."""
-    if not _isolated or _conn_params is None:
-        return
     try:
-        import pymysql
-        conn = pymysql.connect(**_conn_params)
-        conn.cursor().execute(f"DROP DATABASE IF EXISTS `{_TEST_DB}`")
-        conn.commit()
-        conn.close()
+        app_module.core._db.dispose_all_engines()
     except Exception:
         pass
+    SERVER.stop()
+    shutil.rmtree(_CACHE_DIR, ignore_errors=True)
+
+
+@pytest.fixture(scope="session")
+def db_server():
+    """The temporary server: .port, .root() for a root connection, .kind, .version."""
+    return SERVER
 
 
 @pytest.fixture
