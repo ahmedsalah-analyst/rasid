@@ -12,7 +12,11 @@ async function loadReports() {
         const d = await (await fetch(`${location.pathname}api/reports`)).json();
         if (!d.success) return;
         _rpData = d;
-        $("rp-icon").innerHTML = d.icons.map(i => `<option value="${_esc(i)}">${_esc(i)}</option>`).join("");
+        const ar = pzI18n.getLang() === "ar";
+        const ICON_NAMES = { "chart-column": ar ? "أعمدة" : "Columns", "chart-pie": ar ? "دائري" : "Pie",
+            "chart-line": ar ? "خطّي" : "Line", "table": ar ? "جدول" : "Table", "gauge": ar ? "عدّاد" : "Gauge",
+            "file": ar ? "مستند" : "Document" };
+        $("rp-icon").innerHTML = d.icons.map(i => `<option value="${_esc(i)}">${_esc(ICON_NAMES[i] || i)}</option>`).join("");
         $("rp-users").innerHTML = d.users.map(u => `<option value="${_esc(u)}">${_esc(u)}</option>`).join("");
         renderReports();
     } catch (_) { /* الكارت اختياري */ }

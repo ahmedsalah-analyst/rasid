@@ -12,7 +12,10 @@
         var title = en ? (d.title_en || d.title) : d.title;
         document.getElementById("rp-title").textContent = title;
         document.title = title;
-        document.getElementById("rp-frame").src = d.url;
+        msg(en ? "Loading the report…" : "جاري تحميل التقرير…");
+        var fr = document.getElementById("rp-frame");
+        fr.addEventListener("load", function () { document.getElementById("rp-msg").hidden = true; }, { once: true });
+        fr.src = d.url;
         document.getElementById("rp-newtab").href = d.url;
     }).catch(function () { msg(en ? "Connection error" : "خطأ في الاتصال"); });
 

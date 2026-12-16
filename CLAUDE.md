@@ -25,13 +25,18 @@ settings.py     مجلد البيانات (RASID_DATA_DIR أو ./instance) + إ�
 db_conn.py      الاتصال بالقاعدة (pool واحد) + محرك الرفع/التعديل/الحذف من Excel
 migrate.py      خطوات جداول راصد: migrations/NNNN_*.py فيها up(conn)
 lookups.py      أعمدة الـlookup والقوائم المرجعية — من الـ Foreign Keys + تعديلات الأدمن
+setup_wizard.py معالج الإعداد (/setup/) — محلي بس + رمز الإعداد، وبيقفل كل حاجة لحد ما يخلص
+report_links.py روابط التقارير ومين يشوف كل واحد (/report/<id> بيعرض التقرير في إطار)
+backup.py       نسخ احتياطي/استرجاع (جداول راصد، أو القاعدة كلها للقاعدة المدمجة) + نسخة يومية
+updates.py      «فيه إصدار جديد؟» من GitHub Releases   version.py  رقم الإصدار
 config.py       التحقق من الدخول وقفل الحساب
 core.py         الأساس المشترك: الثوابت، limiter، الصلاحيات، decorators، الأمان، الهوية
 app.py          الـ application factory     serve.py   تشغيل الإنتاج
 auth.py         دخول/خروج/حالة               account.py الحساب + ملخّص الأدمن
-data_entry/     إدارة البيانات               admin_panel/ لوحة الأدمن
+data_entry/     إدارة البيانات (/data/)      admin_panel/ لوحة الأدمن (/admin/): مستخدمين، تقارير،
+                                             هوية، حماية البيانات، نسخ احتياطي، سجل
 pages.py        الصفحات والملفات الثابتة + manifest + brand.js
-frontend/       home/ data-entry/ admin/ shared/ img/ vendor/
+frontend/       home/ data-entry/ admin/ report/ setup/ shared/ img/ vendor/
 tools/          make_icon.py (أيقونة راصد الافتراضية)
 ```
 

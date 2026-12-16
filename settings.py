@@ -100,6 +100,28 @@ def save_db_connection(host: str, port: int, database: str, user: str, password:
     write_private_file(CONFIG_FILE, json.dumps(cfg, ensure_ascii=False, indent=2))
 
 
+def update_config(**values) -> None:
+    """يحدّث مفاتيح في config.json (setup_done، …) من غير ما يلمس الباقي."""
+    cfg = _read_config_file()
+    cfg.update(values)
+    write_private_file(CONFIG_FILE, json.dumps(cfg, ensure_ascii=False, indent=2))
+
+
+def config_value(key, default=None):
+    return _read_config_file().get(key, default)
+
+
+def embedded_database() -> dict | None:
+    """القاعدة المدمجة اللي المثبّت جهّزها (لو فيه) — المعالج بيعرضها كاختيار."""
+    db = _read_config_file().get("embedded_database")
+    return db if isinstance(db, dict) and db.get("host") and db.get("database") else None
+
+
+def setup_done() -> bool:
+    """الإعداد خلص؟ (المعالج خلّص، أو الاتصال جاي من متغيرات البيئة = تشغيل مُدار يدوياً)."""
+    return bool(_read_config_file().get("setup_done")) or bool(os.environ.get("RASID_DB_HOST"))
+
+
 # ════════════════════════════════════════
 #   2) application settings
 # ════════════════════════════════════════
@@ -121,6 +143,10 @@ DEFAULTS: dict = {
     "reference_tables": None,        # None = detect from foreign keys; or an explicit list
     "lookup_overrides": {},          # {"table.column": {"table": ..., "id": ..., "label": ...}} or null to disable
     "audited_tables": [],            # tables whose every change is recorded by triggers (admin's choice)
+    # access (setup wizard; the service/installer uses these)
+    "access_mode": "local",          # "local" (this PC only) | "tailscale" | "certificate"
+    "tls_cert_file": "",             # company certificate (PEM) when access_mode = certificate
+    "tls_key_file": "",
     # reports
     "report_links": [],
     # updates (updates.py) — GitHub "latest release" API of Rasid; empty string turns the check off

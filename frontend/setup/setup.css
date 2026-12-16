@@ -1,0 +1,30 @@
+html { background: #0D121C; }
+body { margin: 0; min-height: 100vh; background: linear-gradient(160deg, #0F2A5C 0%, #0D121C 100%) fixed;
+       color: #E5EAF3; font-family: 'IBM Plex Sans Arabic', 'Segoe UI', sans-serif; }
+.su-wrap { max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; display: grid; gap: 18px; }
+.su-head { display: flex; gap: 14px; align-items: center; }
+.su-logo { width: 64px; height: 64px; border-radius: 16px; }
+.su-head h1 { margin: 0; font-size: 1.5rem; }
+.su-head p { margin: 4px 0 0; opacity: .8; }
+.su-steps { display: flex; gap: 6px; padding: 0; margin: 0; list-style: none; flex-wrap: wrap; }
+.su-steps li { flex: 1; min-width: 70px; font-size: .75rem; text-align: center; padding: 6px 4px; border-radius: 8px;
+               background: rgba(255,255,255,.06); opacity: .6; }
+.su-steps li.on { background: #1F5FD6; opacity: 1; font-weight: 700; }
+.su-steps li.done { opacity: .9; }
+.su-card { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 16px; padding: 20px; display: grid; gap: 12px; }
+.su-card h2 { margin: 0; font-size: 1.15rem; }
+.su-hint { margin: 0; opacity: .75; font-size: .88rem; }
+.su-choice { display: flex; gap: 16px; flex-wrap: wrap; }
+.su-choice.su-col { flex-direction: column; gap: 10px; }
+.su-choice label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.su-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.su-grid label { display: grid; gap: 4px; font-size: .85rem; }
+.su-grid input { padding: 9px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25);
+                 color: inherit; font: inherit; }
+.su-grid input[type="color"] { height: 40px; padding: 2px; }
+.su-msg { margin: 0; min-height: 1.2em; font-size: .9rem; white-space: pre-line; }
+.su-msg.ok { color: #6EE7B7; } .su-msg.err { color: #FCA5A5; } .su-msg.warn { color: #FCD34D; }
+.su-note { background: rgba(31,95,214,.18); border-radius: 10px; padding: 10px 12px; font-size: .88rem; }
+.su-summary { margin: 0; padding-inline-start: 18px; display: grid; gap: 6px; }
+.su-nav { display: flex; justify-content: space-between; }
+[hidden] { display: none !important; }

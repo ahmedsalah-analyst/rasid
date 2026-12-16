@@ -1,0 +1,99 @@
+{% extends "_partials/_base.html" %}
+{% block head %}
+    <title>إعداد راصد</title>
+    <meta name="robots" content="noindex, nofollow" />
+    {{ js("csrf") }}
+    {{ css("/vendor/fonts/plex.css", "/vendor/fontawesome/all.min.css", "tokens", "pz-btn", "/setup/setup.css") }}
+{% endblock %}
+{% block body %}
+<main class="su-wrap">
+    <header class="su-head">
+        <img src="/img/logo.png" alt="" class="su-logo">
+        <div>
+            <h1 data-t="title">إعداد راصد</h1>
+            <p data-t="subtitle">خطوات قليلة وراصد يبقى جاهز لشركتك.</p>
+        </div>
+    </header>
+    <ol class="su-steps" id="su-steps"></ol>
+
+    <!-- 1) اللغة -->
+    <section class="su-card" data-step="1">
+        <h2 data-t="s1">لغة الواجهة</h2>
+        <p class="su-hint" data-t="s1hint">دي اللغة الافتراضية لكل الموظفين، وكل واحد يقدر يغيّرها لنفسه بعدين.</p>
+        <div class="su-choice">
+            <label><input type="radio" name="lang" value="ar" checked> العربية</label>
+            <label><input type="radio" name="lang" value="en"> English</label>
+        </div>
+    </section>
+
+    <!-- 2) القاعدة -->
+    <section class="su-card" data-step="2" hidden>
+        <h2 data-t="s2">قاعدة البيانات</h2>
+        <div class="su-choice">
+            <label id="su-embedded-opt"><input type="radio" name="dbmode" value="embedded"> <span data-t="dbEmbedded">القاعدة المدمجة مع راصد (للشركات اللي ماعندهاش سيرفر قاعدة)</span></label>
+            <label><input type="radio" name="dbmode" value="existing" checked> <span data-t="dbExisting">قاعدة موجودة عندنا (MySQL 8 أو MariaDB 10.6 وأحدث)</span></label>
+        </div>
+        <div id="su-db-form" class="su-grid">
+            <label><span data-t="dbHost">عنوان السيرفر</span><input id="db-host" dir="ltr" value="127.0.0.1"></label>
+            <label><span data-t="dbPort">المنفذ</span><input id="db-port" dir="ltr" type="number" value="3306"></label>
+            <label><span data-t="dbName">اسم القاعدة</span><input id="db-name" dir="ltr"></label>
+            <label><span data-t="dbUser">مستخدم القاعدة</span><input id="db-user" dir="ltr" autocomplete="off"></label>
+            <label><span data-t="dbPass">كلمة مرور القاعدة</span><input id="db-pass" dir="ltr" type="password" autocomplete="off"></label>
+        </div>
+        <button class="pz-btn ghost" id="db-test" type="button"><i class="fa-solid fa-plug"></i> <span data-t="dbTest">اختبار الاتصال</span></button>
+        <p class="su-msg" id="db-msg"></p>
+    </section>
+
+    <!-- 3) الأدمن -->
+    <section class="su-card" data-step="3" hidden>
+        <h2 data-t="s3">حساب الأدمن الأول</h2>
+        <div class="su-grid">
+            <label><span data-t="adUser">اسم المستخدم</span><input id="ad-user" dir="ltr" autocomplete="off"></label>
+            <label><span data-t="adName">الاسم</span><input id="ad-name"></label>
+            <label><span data-t="adPass">كلمة المرور</span><input id="ad-pass" type="password" autocomplete="new-password"></label>
+            <label><span data-t="adConfirm">تأكيد كلمة المرور</span><input id="ad-confirm" type="password" autocomplete="new-password"></label>
+        </div>
+        <p class="su-hint" data-t="adHint">8 أحرف على الأقل، فيها حرف إنجليزي كبير وصغير ورقم ورمز.</p>
+        <p class="su-msg" id="ad-msg"></p>
+    </section>
+
+    <!-- 4) الهوية -->
+    <section class="su-card" data-step="4" hidden>
+        <h2 data-t="s4">هوية الشركة</h2>
+        <p class="su-hint" data-t="s4hint">اختياري — تقدر تغيّره وتضيف اللوجو والخلفية بعدين من لوحة الأدمن.</p>
+        <div class="su-grid">
+            <label><span data-t="brAr">اسم الشركة (عربي)</span><input id="br-ar" maxlength="60"></label>
+            <label><span data-t="brEn">اسم الشركة (إنجليزي)</span><input id="br-en" dir="ltr" maxlength="60"></label>
+            <label><span data-t="brColor">اللون الأساسي</span><input id="br-color" type="color" value="#1F5FD6"></label>
+        </div>
+    </section>
+
+    <!-- 5) الوصول -->
+    <section class="su-card" data-step="5" hidden>
+        <h2 data-t="s5">الموظفين هيفتحوا راصد إزاي؟</h2>
+        <div class="su-choice su-col">
+            <label><input type="radio" name="access" value="local" checked> <span data-t="acLocal">من الجهاز ده بس</span></label>
+            <label><input type="radio" name="access" value="tailscale"> <span data-t="acTs">من أي مكان عن طريق Tailscale (مجاني — بيتثبّت على الجهاز ده بس)</span></label>
+            <label><input type="radio" name="access" value="certificate"> <span data-t="acCert">على شبكة الشركة بشهادة الشركة (HTTPS)</span></label>
+        </div>
+        <div id="ac-ts" class="su-note" hidden data-t="acTsNote">بعد الإعداد: ثبّت Tailscale على الجهاز ده وسجّل دخول بحساب Gmail، وبعدين شغّل الأمر الموجود في الدليل. الموظفين مش محتاجين يثبّتوا حاجة.</div>
+        <div id="ac-cert" class="su-grid" hidden>
+            <label><span data-t="acCertFile">مكان ملف الشهادة (PEM)</span><input id="ac-cert-file" dir="ltr" placeholder="C:\certs\company.pem"></label>
+            <label><span data-t="acKeyFile">مكان ملف المفتاح (PEM)</span><input id="ac-key-file" dir="ltr" placeholder="C:\certs\company.key"></label>
+        </div>
+    </section>
+
+    <!-- 6) الملخص -->
+    <section class="su-card" data-step="6" hidden>
+        <h2 data-t="s6">ملخص</h2>
+        <ul id="su-summary" class="su-summary"></ul>
+        <p class="su-msg" id="fin-msg"></p>
+    </section>
+
+    <nav class="su-nav">
+        <button class="pz-btn ghost" id="su-back" type="button" data-t="back">رجوع</button>
+        <button class="pz-btn" id="su-next" type="button" data-t="next">التالي</button>
+    </nav>
+</main>
+<script src="/setup/setup.js"></script>
+{% endblock %}

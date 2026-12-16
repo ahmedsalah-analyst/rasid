@@ -13,7 +13,7 @@ let availableTables = [];
 // ── الترجمة (عربي/إنجليزي) ──
 const ADMIN_I18N = {
     ar: {
-        usersTitle: "إدارة المستخدمين", gateBtn: "تأكيد",
+        usersTitle: "لوحة الأدمن", gateBtn: "تأكيد",
         gateHint: "اكتب كلمة مرور حسابك للتأكيد — بتفضل صالحة ربع ساعة من آخر استخدام للوحة.", pwToggle: "إظهار/إخفاء الباسورد",
         logout: "خروج", addUser: "إضافة مستخدم جديد",
         lblUsername: "اسم المستخدم", lblName: "الاسم", lblPassword: "كلمة المرور",
@@ -69,7 +69,7 @@ const ADMIN_I18N = {
         confirmDelTitle: "تأكيد الحذف", confirmDelMsg: (u) => `متأكد إنك عايز تحذف المستخدم «${u}»؟\nالإجراء ده لا يمكن التراجع عنه.`,
     },
     en: {
-        usersTitle: "User Management", gateBtn: "Confirm",
+        usersTitle: "Admin panel", gateBtn: "Confirm",
         gateHint: "Enter your account password to confirm — it stays valid for 15 minutes after your last action here.", pwToggle: "Show/hide password",
         logout: "Logout", addUser: "Add New User",
         lblUsername: "Username", lblName: "Name", lblPassword: "Password",

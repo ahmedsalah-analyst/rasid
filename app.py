@@ -34,6 +34,7 @@ from account import bp_account
 from data_entry import bp_data
 from admin_panel import bp_admin
 from pages import bp_pages
+import setup_wizard
 
 
 # ── مفتاح سري: من متغير البيئة، وإلا يتولّد عشوائي مرة واحدة ويتخزن في مجلد البيانات ──
@@ -87,6 +88,7 @@ def create_app() -> Flask:
     limiter.init_app(app)
     Compress(app)           # ضغط gzip تلقائي لكل الردود
     install_security(app)   # CSRF + الهيدرز الأمنية
+    setup_wizard.install_guard(app)   # لحد ما الإعداد يخلص: كل حاجة بتحوّل لمعالج الإعداد
 
     @app.errorhandler(413)
     def file_too_large(_):
@@ -97,9 +99,11 @@ def create_app() -> Flask:
     app.register_blueprint(bp_account)
     app.register_blueprint(bp_data)
     app.register_blueprint(bp_admin)
+    app.register_blueprint(setup_wizard.bp_setup)
     app.register_blueprint(bp_pages)
 
     _apply_migrations()
+    setup_wizard.announce()
     return app
 
 
