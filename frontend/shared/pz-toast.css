@@ -5,7 +5,7 @@
 }
 .pz-toast{
   min-width:240px;max-width:360px;padding:13px 18px;border-radius:10px;
-  font-family:'Tajawal','Segoe UI',sans-serif;font-size:.92rem;font-weight:600;color:#fff;
+  font-family:'IBM Plex Sans Arabic','Segoe UI',sans-serif;font-size:.92rem;font-weight:600;color:#fff;
   background:rgba(18,20,34,.95);border-inline-start:4px solid #64748b;
   box-shadow:0 8px 25px rgba(0,0,0,.45);
   opacity:0;transform:translateX(120%);transition:opacity .3s ease,transform .3s ease;pointer-events:auto;

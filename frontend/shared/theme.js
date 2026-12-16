@@ -70,7 +70,7 @@
                 st.textContent =
                   ".pz-theme-menu{position:fixed;z-index:100000;display:none;min-width:180px;padding:6px;" +
                   "background:rgba(18,20,34,.98);border:1px solid rgba(255,255,255,.14);border-radius:12px;" +
-                  "box-shadow:0 14px 34px rgba(0,0,0,.55);font-family:'Tajawal',sans-serif}" +
+                  "box-shadow:0 14px 34px rgba(0,0,0,.55);font-family:'IBM Plex Sans Arabic',sans-serif}" +
                   ".pz-theme-menu.open{display:block}" +
                   ".pz-theme-menu .pz-tm-h{font-size:.72rem;font-weight:800;color:rgba(255,255,255,.55);padding:6px 9px 7px}" +
                   ".pz-theme-menu button{display:flex;align-items:center;gap:10px;width:100%;border:none;background:none;" +

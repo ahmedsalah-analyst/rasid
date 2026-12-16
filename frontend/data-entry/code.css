@@ -6,7 +6,7 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: 'Tajawal', sans-serif;
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
             background-color: var(--bg-body);
             color: var(--text-main);
             height: 100vh;
@@ -61,7 +61,7 @@
             border-radius: 10px;
             background: color-mix(in srgb, var(--primary-green) 4%, transparent);
             color: var(--text-muted);
-            font-family: 'Tajawal', sans-serif; font-size: 0.85rem;
+            font-family: 'IBM Plex Sans Arabic', sans-serif; font-size: 0.85rem;
             cursor: pointer; user-select: none;
             transition: border-color .15s, background .15s, color .15s;
         }
@@ -96,7 +96,7 @@
             border: 1px solid var(--border-color);
             border-radius: 8px;
             color: var(--text-main);
-            font-family: 'Tajawal', sans-serif;
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
             font-size: 0.83rem;
             outline: none;
             cursor: pointer;
@@ -205,7 +205,7 @@
         .te-table input.te-cell {
             width: 100%; min-width: 90px; padding: 4px 6px; font-size: .82rem;
             border: 1px solid var(--border-color); border-radius: 5px;
-            background: var(--bg-body); color: var(--text-main); font-family: 'Tajawal', sans-serif;
+            background: var(--bg-body); color: var(--text-main); font-family: 'IBM Plex Sans Arabic', sans-serif;
         }
         .te-table td.te-ro { color: var(--text-muted); white-space: nowrap; }
         .te-table td.te-actions { white-space: nowrap; }
@@ -219,7 +219,7 @@
         /* te-q من pz-search؛ هنا حقول التاريخ بس */
         .te-search input[type="date"] {
             padding: 7px 10px; border: 1px solid var(--border-color); border-radius: 8px;
-            background: var(--bg-body); color: var(--text-main); font-family: 'Tajawal', sans-serif; font-size: .82rem;
+            background: var(--bg-body); color: var(--text-main); font-family: 'IBM Plex Sans Arabic', sans-serif; font-size: .82rem;
         }
         .te-search .btn-outline { width: auto; flex: 0 0 auto; padding: 7px 16px; }
         .te-search .te-q { flex: 1; min-width: 220px; }
@@ -255,7 +255,7 @@
         .map-ex { min-width: 0; font-weight: 600; font-size: .85rem; overflow-wrap: anywhere; }
         .map-arrow { color: var(--text-muted); font-size: 1.1rem; width: 24px; text-align: center; }
         .map-sel { min-width: 0; width: 100%; padding: 6px 10px; border: 1px solid var(--border-color); border-radius: 6px;
-                   background: var(--bg-body); color: var(--text-main); font-family: 'Tajawal', sans-serif; font-size: .82rem; }
+                   background: var(--bg-body); color: var(--text-main); font-family: 'IBM Plex Sans Arabic', sans-serif; font-size: .82rem; }
         .map-row.map-skip { opacity: .55; }
         .map-row.map-skip .map-sel { border-style: dashed; }
         /* ── الكارت المفتوح/النشِط: شريط أخضر + ظل أقوى ── */
@@ -280,7 +280,7 @@
             display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
             padding: 8px 16px; border-radius: 20px; white-space: nowrap;
             background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); color: #fff;
-            font-family: 'Tajawal', sans-serif; font-weight: 700; font-size: 13px;
+            font-family: 'IBM Plex Sans Arabic', sans-serif; font-weight: 700; font-size: 13px;
             transition: background .18s, border-color .18s, transform .18s;
         }
         #ce-footer button:hover:not(:disabled) { background: rgba(255,255,255,.22); border-color: var(--accent-orange, #EE7A00); transform: translateY(-2px); }
@@ -446,7 +446,7 @@
         }
         .rf-field input, .rf-field textarea {
             padding: 9px 11px; border: 1px solid var(--border-color); border-radius: 8px;
-            font-family: 'Tajawal', sans-serif; font-size: 0.85rem; outline: none;
+            font-family: 'IBM Plex Sans Arabic', sans-serif; font-size: 0.85rem; outline: none;
             background: var(--bg-card); color: var(--text-main); box-sizing: border-box;
         }
         .rf-field input:focus, .rf-field textarea:focus { border-color: var(--primary-green); }
@@ -477,7 +477,7 @@
         .ce-card-head {
             width: 100%; display: flex; align-items: center; gap: 12px;
             padding: 12px 14px; background: none; border: none; cursor: pointer;
-            font-family: 'Tajawal', sans-serif; text-align: start; color: var(--text-main);
+            font-family: 'IBM Plex Sans Arabic', sans-serif; text-align: start; color: var(--text-main);
         }
         .ce-card-ico {
             width: 38px; height: 38px; border-radius: 11px; flex: none;
@@ -532,7 +532,7 @@
         .rev-tab {
             padding: 7px 16px; border: 1px solid var(--border-color); background: var(--bg-card);
             color: var(--text-muted); border-radius: 999px; cursor: pointer;
-            font-family: 'Tajawal', sans-serif; font-size: 0.82rem; font-weight: 700;
+            font-family: 'IBM Plex Sans Arabic', sans-serif; font-size: 0.82rem; font-weight: 700;
         }
         .rev-tab:hover { color: var(--text-main); }
         .rev-tab.active { background: var(--primary-green); color: #fff; border-color: transparent; }

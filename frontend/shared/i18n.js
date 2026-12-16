@@ -18,7 +18,7 @@
 
     function getLang() {
         var l = localStorage.getItem(KEY) || localStorage.getItem("lang")
-             || document.documentElement.lang || "en";
+             || document.documentElement.lang || "ar";
         return String(l).toLowerCase().indexOf("ar") === 0 ? "ar" : "en";
     }
     function setLang(l) { localStorage.setItem(KEY, l); }

@@ -108,6 +108,7 @@ DEFAULTS: dict = {
     "brand_name_ar": "راصد",
     "brand_name_en": "Rasid",
     "support_email": "",
+    "default_lang": "ar",            # لغة الواجهة لأي حد لسه ما اختارش لغته
     "color_primary": "#1F5FD6",      # buttons, links, export header
     "color_theme": "#0F2A5C",        # status bar of the installed app
     "color_background": "#0D121C",   # splash background of the installed app

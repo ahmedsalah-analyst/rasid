@@ -1,7 +1,7 @@
 /* pz-date.css — شكل موحّد لخانة التاريخ (input[type=date] بكلاس .pz-date).
    بياخد نفس توكنات التصميم (ثيم داكن/فاتح) + RTL. */
 .pz-date{
-  font-family:'Tajawal',system-ui,sans-serif;font-size:13px;font-weight:600;
+  font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;font-size:13px;font-weight:600;
   padding:7px 10px;border-radius:8px;
   border:1px solid var(--border-color);background:var(--bg-card);color:var(--text-main);
   min-height:34px;box-sizing:border-box;

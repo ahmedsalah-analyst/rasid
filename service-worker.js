@@ -5,14 +5,14 @@
  *   - التنقّلات: شبكة الأول، وإلا الشِل المكاش.
  * لتحديث الكاش: غيّر رقم النسخة في CACHE.
  */
-const CACHE = "rasid-v1";
+const CACHE = "rasid-v2";
 
 // الشِل الأساسي — بنحاول نكاشه عند التثبيت (أي فشل بيتجاهل، مش بيكسر التثبيت)
 const SHELL = [
   "/",
   "/home/main.css", "/home/index.css", "/home/index.js",
   "/shared/tokens.css", "/shared/session.js", "/shared/theme.js",
-  "/vendor/fonts/tajawal.css", "/vendor/fontawesome/all.min.css",
+  "/vendor/fonts/plex.css", "/vendor/fontawesome/all.min.css",
   "/img/icon-192.png", "/img/icon-512.png",
 ];
 

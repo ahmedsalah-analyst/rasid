@@ -12,7 +12,7 @@
   --pzb-ink:#e7ede9; --pzb-line:#2c3648; --pzb-surface:#1b2331;}
 
 .pz-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;
-  font-family:'Tajawal',sans-serif;font-weight:800;font-size:.86rem;line-height:1;
+  font-family:'IBM Plex Sans Arabic',sans-serif;font-weight:800;font-size:.86rem;line-height:1;
   padding:9px 18px;border-radius:10px;border:1px solid transparent;cursor:pointer;
   background:var(--pzb-green);color:#fff;white-space:nowrap;
   transition:transform .1s ease,box-shadow .15s ease,background .15s ease,border-color .15s ease}

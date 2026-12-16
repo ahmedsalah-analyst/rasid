@@ -37,7 +37,7 @@
         modal = document.createElement("div");
         modal.id = "pz-session-modal";
         modal.style.cssText = "position:fixed;inset:0;z-index:99999;display:none;align-items:center;" +
-            "justify-content:center;background:rgba(0,0,0,0.55);font-family:'Poppins','Tajawal',sans-serif;";
+            "justify-content:center;background:rgba(0,0,0,0.55);font-family:'Poppins','IBM Plex Sans Arabic',sans-serif;";
         modal.innerHTML =
             '<div style="background:#12141f;color:#e6e7f0;border:1px solid rgba(255,255,255,0.15);' +
             'border-radius:14px;padding:24px 26px;max-width:340px;text-align:center;' +

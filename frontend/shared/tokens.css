@@ -6,8 +6,8 @@
    ═══════════════════════════════════════════════════════════════════ */
 :root {
     /* الخطوط */
-    --pz-font-ar: 'Tajawal', system-ui, -apple-system, sans-serif;
-    --pz-font-en: 'Tajawal', system-ui, -apple-system, sans-serif;
+    --pz-font-ar: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+    --pz-font-en: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
 
     /* مقياس المسافات (8px scale) */
     --pz-space-1: 4px;

@@ -59,7 +59,9 @@ def pwa_manifest():
 _BRAND_JS = r"""/* مُتولّد من إعدادات الهوية — بيتغيّر من لوحة الأدمن */
 (function () {
   var D = __DATA__;
-  function lang() { try { return localStorage.getItem('pz_lang') === 'ar' ? 'ar' : 'en'; } catch (e) { return 'en'; } }
+  // لغة الشركة الافتراضية لأي حد لسه ما اختارش — نفس المفتاح في كل الصفحات
+  try { if (!localStorage.getItem('pz_lang')) localStorage.setItem('pz_lang', D.lang === 'en' ? 'en' : 'ar'); } catch (e) {}
+  function lang() { try { return localStorage.getItem('pz_lang') === 'en' ? 'en' : 'ar'; } catch (e) { return D.lang === 'en' ? 'en' : 'ar'; } }
   var B = D[lang()] || D.ar;
   window.PZ_BRAND = B; window.PZ_APP_NAME = B; window.RASID_BRAND = D;
   function apply() {
@@ -84,7 +86,8 @@ _BRAND_JS = r"""/* مُتولّد من إعدادات الهوية — بيتغ�
 def brand_js():
     import json as _json
     data = _json.dumps({"ar": core.brand_name("ar"), "en": core.brand_name("en"),
-                        "theme": core.setting("color_theme"), "primary": core.setting("color_primary")},
+                        "theme": core.setting("color_theme"), "primary": core.setting("color_primary"),
+                        "lang": core.setting("default_lang") or "ar"},
                        ensure_ascii=False)
     js = _BRAND_JS.replace("__DATA__", data.replace("</", "<\\/"))   # يمنع قفل <script> من جوّه النص
     resp = Response(js, mimetype="application/javascript")

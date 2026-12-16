@@ -23,7 +23,7 @@
         #lang-btn, #help-btn, #theme-btn {
             padding: 7px 16px;
             border-radius: 20px;
-            font-family: 'Tajawal', sans-serif;
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
             font-size: 0.82rem;
             font-weight: 500;
             backdrop-filter: blur(10px);
@@ -291,7 +291,7 @@
         #frame-close-btn {
             padding: 8px 18px;
             border-radius: 20px;
-            font-family: 'Tajawal', sans-serif;
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
             font-size: 0.85rem;
             display: flex;
             align-items: center;
@@ -335,7 +335,7 @@
             letter-spacing: 1.5px;
             text-transform: uppercase;
             white-space: nowrap;
-            font-family: 'Tajawal', sans-serif;
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
         }
         @keyframes ce-badge-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
         #ce-status-badge.offline {
@@ -403,7 +403,7 @@
             font-size: 0.72rem;
             letter-spacing: 0.5px;
             color: rgba(255, 255, 255, 0.5);
-            font-family: 'Tajawal', sans-serif;
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
             pointer-events: none;
             z-index: 2;
         }
@@ -441,7 +441,7 @@
             border-radius: 12px;
             box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
             padding: 6px;
-            font-family: 'Tajawal', 'Tajawal', sans-serif;
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
         }
         #user-menu-dropdown.hidden { display: none; }
         .um-header {

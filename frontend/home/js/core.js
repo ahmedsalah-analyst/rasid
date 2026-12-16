@@ -6,7 +6,7 @@ export const $ = id => document.getElementById(id);
 
 // الحالة المشتركة عبر الموديولات (كانت متغيّرات closure حرّة)
 export const S = {
-    lang: localStorage.getItem("pz_lang") || "en",   // كان currentLang
+    lang: localStorage.getItem("pz_lang") || "ar",   // brand.js بيحط لغة الشركة الافتراضية
     userName: "",                                     // للتحية
     wsItems: [],                                      // عناصر الـ workspace (لإعادة البناء عند تغيير اللغة)
 };
