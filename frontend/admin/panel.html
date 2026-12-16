@@ -101,6 +101,41 @@
                 <div class="empty-state hidden" id="users-empty" data-i18n="noUsers">مفيش مستخدمين لسه</div>
             </div>
 
+            <!-- ══ هوية الشركة: الاسم، الألوان، اللوجو، الخلفية ══ -->
+            <div class="card collapsible" id="branding-card">
+                <h2 data-icon="fa-palette" data-i18n="brTitle">هوية الشركة</h2>
+                <div class="form-grid">
+                    <div class="field"><label data-i18n="brNameAr">اسم الشركة (عربي)</label><input type="text" id="br-name-ar" maxlength="60"></div>
+                    <div class="field"><label data-i18n="brNameEn">اسم الشركة (إنجليزي)</label><input type="text" id="br-name-en" maxlength="60" dir="ltr"></div>
+                    <div class="field"><label data-i18n="brEmail">إيميل الدعم الفني</label><input type="email" id="br-email" maxlength="150" dir="ltr"></div>
+                    <div class="field"><label data-i18n="brLang">لغة الواجهة الافتراضية</label>
+                        <select id="br-lang"><option value="ar">العربية</option><option value="en">English</option></select></div>
+                    <div class="field"><label data-i18n="brPrimary">اللون الأساسي</label><input type="color" id="br-primary"></div>
+                    <div class="field"><label data-i18n="brTheme">لون شريط التطبيق</label><input type="color" id="br-theme"></div>
+                    <div class="field"><label data-i18n="brBg">لون شاشة فتح التطبيق</label><input type="color" id="br-bgcolor"></div>
+                </div>
+                <button class="pz-btn" id="br-save"><i class="fa-solid fa-floppy-disk"></i> <span data-i18n="save">حفظ</span></button>
+
+                <div class="br-media">
+                    <div class="br-box">
+                        <h3 data-i18n="brLogo">اللوجو</h3>
+                        <img id="br-logo-preview" alt="" src="/img/logo.png">
+                        <p class="hint" data-i18n="brLogoHint">صورة PNG أو JPG أو WEBP — مربعة أحسن، لحد 2 ميجا.</p>
+                        <input type="file" id="br-logo-file" accept="image/png,image/jpeg,image/webp">
+                        <button class="pz-btn ghost sm" id="br-logo-reset" data-i18n="brReset">رجّع الافتراضي</button>
+                    </div>
+                    <div class="br-box">
+                        <h3 data-i18n="brBackground">خلفية صفحة الدخول</h3>
+                        <div id="br-bg-preview" class="br-bg-preview"></div>
+                        <p class="hint" data-i18n="brBgHint">صورة، أو فيديو MP4/WEBM لحد 30 ميجا. على الموبايل ومع «تقليل الحركة» بتظهر الصورة البديلة.</p>
+                        <input type="file" id="br-bg-file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm">
+                        <label class="hint" data-i18n="brPoster">صورة بديلة للفيديو:</label>
+                        <input type="file" id="br-poster-file" accept="image/png,image/jpeg,image/webp">
+                        <button class="pz-btn ghost sm" id="br-bg-reset" data-i18n="brReset">رجّع الافتراضي</button>
+                    </div>
+                </div>
+            </div>
+
             <!-- ══ حماية البيانات: الحذف القابل للاسترجاع + سجل التعديلات لكل جدول ══ -->
             <div class="card collapsible">
                 <h2 data-icon="fa-shield-halved" data-i18n="protTitle">حماية البيانات</h2>
@@ -242,7 +277,7 @@
         </div>
     </div>
 
-    {{ js("i18n", "pz-modal", "msglog", "pz-toast", "/admin/js/core.js", "/admin/js/deleted.js", "/admin/js/protection.js", "/admin/js/tables.js", "/admin/js/users.js", "/admin/js/audit.js") }}
+    {{ js("i18n", "pz-modal", "msglog", "pz-toast", "/admin/js/core.js", "/admin/js/deleted.js", "/admin/js/protection.js", "/admin/js/branding.js", "/admin/js/tables.js", "/admin/js/users.js", "/admin/js/audit.js") }}
     <script>
         // الوضع الفاتح/الداكن (موحّد عبر الصفحات)
         pzTheme.wire("admin-theme-btn");

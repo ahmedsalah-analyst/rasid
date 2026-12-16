@@ -73,11 +73,65 @@ _BRAND_JS = r"""/* مُتولّد من إعدادات الهوية — بيتغ�
     var mt = document.querySelector('meta[name="theme-color"]'); if (mt && D.theme) mt.setAttribute('content', D.theme);
     if (D.primary) document.documentElement.style.setProperty('--brand-primary', D.primary);
     document.title = document.title.replace(/\{brand\}|\{app_name\}/g, B);
+    if (D.logo) document.querySelectorAll('img[data-brand-logo]').forEach(function (el) { el.src = D.logo; });
+    applyBackground();
+  }
+  // الخلفية: صورة، أو فيديو (وعلى الموبايل أو مع «تقليل الحركة» بتظهر صورة بداله)، أو تدرّج راصد
+  function applyBackground() {
+    var box = document.querySelector('[data-brand-background]');
+    if (!box || box.getAttribute('data-applied') === D.bgKind + (D.bg || '')) return;
+    box.setAttribute('data-applied', D.bgKind + (D.bg || ''));
+    var old = box.querySelector('video'); if (old) old.remove();
+    box.style.backgroundImage = '';
+    if (D.bgKind === 'image' && D.bg) {
+      box.classList.remove('rasid-default-bg');
+      box.style.backgroundImage = 'url("' + D.bg + '")';
+      box.style.backgroundSize = 'cover'; box.style.backgroundPosition = 'center';
+      return;
+    }
+    if (D.bgKind === 'video' && D.bg) {
+      var still = window.matchMedia && (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+                                        window.matchMedia('(max-width: 768px)').matches);
+      box.classList.remove('rasid-default-bg');
+      if (still) {
+        if (D.poster) { box.style.backgroundImage = 'url("' + D.poster + '")'; box.style.backgroundSize = 'cover'; box.style.backgroundPosition = 'center'; }
+        else box.classList.add('rasid-default-bg');
+        return;
+      }
+      var v = document.createElement('video');
+      v.id = 'bg-video'; v.autoplay = true; v.muted = true; v.loop = true; v.playsInline = true;
+      v.setAttribute('playsinline', ''); if (D.poster) v.poster = D.poster;
+      v.src = D.bg; box.insertBefore(v, box.firstChild);
+      return;
+    }
+    box.classList.add('rasid-default-bg');
   }
   window.RASID_APPLY_BRAND = apply;
   if (document.readyState !== 'loading') apply(); else document.addEventListener('DOMContentLoaded', apply);
 })();
 """
+
+
+def _branding_url(name):
+    return f"/branding/{name}" if name else None
+
+
+_BRANDING_TYPES = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp",
+                   "mp4": "video/mp4", "webm": "video/webm"}
+
+
+@bp_pages.route("/branding/<name>")
+@limiter.exempt
+def branding_file(name):
+    """ملفات هوية الشركة (لوجو/خلفية) — عامة لأن صفحة الدخول محتاجاها. أسماء عشوائية بس."""
+    import re as _re
+    import settings
+    m = _re.fullmatch(r"[0-9a-f]{24}\.(png|jpg|webp|mp4|webm)", name)
+    if not m:
+        return jsonify({"message": "Not found"}), 404
+    resp = send_from_directory(settings.data_path("branding", "x").parent, name, mimetype=_BRANDING_TYPES[m.group(1)])
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
 
 
 # ── brand.js يتولّد من السيرفر: الاسم (عربي/إنجليزي) والألوان من إعدادات الهوية ──
@@ -87,7 +141,11 @@ def brand_js():
     import json as _json
     data = _json.dumps({"ar": core.brand_name("ar"), "en": core.brand_name("en"),
                         "theme": core.setting("color_theme"), "primary": core.setting("color_primary"),
-                        "lang": core.setting("default_lang") or "ar"},
+                        "lang": core.setting("default_lang") or "ar",
+                        "logo": _branding_url(core.setting("logo_file")),
+                        "bgKind": core.setting("background_kind") or "default",
+                        "bg": _branding_url(core.setting("background_file")),
+                        "poster": _branding_url(core.setting("background_poster"))},
                        ensure_ascii=False)
     js = _BRAND_JS.replace("__DATA__", data.replace("</", "<\\/"))   # يمنع قفل <script> من جوّه النص
     resp = Response(js, mimetype="application/javascript")

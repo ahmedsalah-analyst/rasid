@@ -13,4 +13,4 @@ from core import ADMIN_URL_PREFIX
 bp_admin = Blueprint("admin", __name__, url_prefix=ADMIN_URL_PREFIX)
 
 # استيراد الموديولات يسجّل الـroutes على bp_admin
-from . import auth, users, audit, trash, protection  # noqa: E402,F401
+from . import auth, users, audit, trash, protection, branding  # noqa: E402,F401

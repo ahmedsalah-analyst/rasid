@@ -29,6 +29,12 @@ const ADMIN_I18N = {
         prev: "السابق", next: "التالي",
         pwModalTitle: "تغيير الباسورد لـ", newPwPh: "الباسورد الجديد", cancel: "إلغاء", save: "حفظ",
         tablesModalTitle: "الجداول المسموحة لـ", tablesPh: "مثال: المنتجات, العملاء",
+        brTitle: "هوية الشركة", brNameAr: "اسم الشركة (عربي)", brNameEn: "اسم الشركة (إنجليزي)",
+        brEmail: "إيميل الدعم الفني", brLang: "لغة الواجهة الافتراضية", brPrimary: "اللون الأساسي",
+        brTheme: "لون شريط التطبيق", brBg: "لون شاشة فتح التطبيق", brLogo: "اللوجو", brBackground: "خلفية صفحة الدخول",
+        brLogoHint: "صورة PNG أو JPG أو WEBP — مربعة أحسن، لحد 2 ميجا.",
+        brBgHint: "صورة، أو فيديو MP4/WEBM لحد 30 ميجا. على الموبايل ومع «تقليل الحركة» بتظهر الصورة البديلة.",
+        brPoster: "صورة بديلة للفيديو:", brReset: "رجّع الافتراضي", brSaved: "اتحفظت الهوية", brUploaded: "اترفع الملف",
         protTitle: "حماية البيانات", protTable: "الجدول", protSoft: "الحذف القابل للاسترجاع", protAudit: "سجل التعديلات",
         protHint: "الحذف القابل للاسترجاع بيضيف عمود is_deleted للجدول بعد نسخة احتياطية كاملة. سجل التعديلات بيحفظ كل تغيير بقيمه القديمة والجديدة.",
         trashTitle: "سلة المحذوفات (استرجاع)", trashTable: "الجدول", trashKey: "المفتاح",
@@ -66,6 +72,12 @@ const ADMIN_I18N = {
         prev: "Previous", next: "Next",
         pwModalTitle: "Change password for", newPwPh: "New password", cancel: "Cancel", save: "Save",
         tablesModalTitle: "Allowed tables for", tablesPh: "e.g. products, customers",
+        brTitle: "Company identity", brNameAr: "Company name (Arabic)", brNameEn: "Company name (English)",
+        brEmail: "Support e-mail", brLang: "Default interface language", brPrimary: "Main colour",
+        brTheme: "App bar colour", brBg: "App launch colour", brLogo: "Logo", brBackground: "Sign-in background",
+        brLogoHint: "PNG, JPG or WEBP — square works best, up to 2 MB.",
+        brBgHint: "An image, or an MP4/WEBM video up to 30 MB. Phones and reduced-motion users see the still image instead.",
+        brPoster: "Still image for the video:", brReset: "Back to default", brSaved: "Identity saved", brUploaded: "File uploaded",
         protTitle: "Data protection", protTable: "Table", protSoft: "Recoverable delete", protAudit: "Change log",
         protHint: "Recoverable delete adds an is_deleted column to the table after a full backup copy. The change log keeps every change with its old and new values.",
         trashTitle: "Trash (restore)", trashTable: "Table", trashKey: "Key",
@@ -152,6 +164,7 @@ function showPanel() {
     loadAvailableTables();
     loadDeletedTables();
     loadProtection();
+    loadBranding();
     loadAuditMeta();
     loadAudit(1);
 }

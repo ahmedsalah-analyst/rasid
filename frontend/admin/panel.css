@@ -331,3 +331,14 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .perm-badge.perm-viewer { background: rgba(148, 163, 184, .18); color: var(--text-muted); }
 #prot-table td input[type="checkbox"] { width: auto; vertical-align: middle; }
 .gate-hint { font-size: .85rem; color: var(--text-muted); margin: 0 0 12px; line-height: 1.6; }
+
+/* هوية الشركة */
+#branding-card .pz-btn#br-save { margin-top: 8px; }
+.br-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 18px; }
+.br-box { border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; display: grid; gap: 8px; align-content: start; }
+.br-box h3 { margin: 0; font-size: .95rem; }
+#br-logo-preview { width: 96px; height: 96px; object-fit: contain; border-radius: 18px; background: var(--bg-body); }
+.br-bg-preview { height: 150px; border-radius: 10px; overflow: hidden; background-size: cover; background-position: center; }
+.br-bg-preview video { width: 100%; height: 100%; object-fit: cover; }
+.br-bg-preview.rasid-default-bg { background: linear-gradient(160deg, #0F2A5C 0%, #0D121C 100%); }
+#branding-card input[type="color"] { height: 40px; padding: 2px; }

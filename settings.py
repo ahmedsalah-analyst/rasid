@@ -112,6 +112,10 @@ DEFAULTS: dict = {
     "color_primary": "#1F5FD6",      # buttons, links, export header
     "color_theme": "#0F2A5C",        # status bar of the installed app
     "color_background": "#0D121C",   # splash background of the installed app
+    "logo_file": None,               # logo uploaded by the company (file in <data>/branding), or the Rasid icon
+    "background_kind": "default",    # "default" (Rasid gradient) | "image" | "video"
+    "background_file": None,         # image or video for the sign-in/home background
+    "background_poster": None,       # still image shown instead of the video on phones / reduced motion
     # data manager
     "hidden_tables": [],             # never offered to users (e.g. calendar/dimension tables)
     "reference_tables": None,        # None = detect from foreign keys; or an explicit list
