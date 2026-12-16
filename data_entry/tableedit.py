@@ -2,7 +2,7 @@
 import io, json, os, tempfile, uuid
 from flask import request, jsonify, session, g, send_file
 from sqlalchemy import text
-import core, reports
+import core
 from core import (_db, limiter, logger, _ce_error,
     login_required, db_required, require_table_action, _filter_allowed_tables)
 from . import bp_data
@@ -46,7 +46,7 @@ def api_table_rows():
             for r in res:
                 rec = {}
                 for c, v in zip(colnames, r):
-                    rec[c] = None if core.pd.isna(v) else reports._json_safe(v)
+                    rec[c] = None if core.pd.isna(v) else core.json_safe(v)
                 rows.append(rec)
         return jsonify({"success": True, "columns": colnames, "rows": rows,
                         "pk": pk, "date_cols": [c for c in real_cols if col_type[c] in _DATE_TYPES],
@@ -118,8 +118,6 @@ def api_update_row():
             else:
                 changes = {c: {"old": old.get(c), "new": clean[c]} for c in clean}
                 _write_app_audit(conn, table, "UPDATE", pkval, changes, res.rowcount, bid)
-        if res.rowcount:
-            reports._reports_refresh_after_write()
         return jsonify({"success": True, "updated": res.rowcount}), 200
     except Exception as e:
         return _ce_error(str(e), 500)
@@ -163,8 +161,6 @@ def api_delete_row():
             else:
                 changes = {c: {"old": v, "new": None} for c, v in old.items()}
                 _write_app_audit(conn, table, "DELETE", pkval, changes, res.rowcount, bid)
-        if res.rowcount:
-            reports._reports_refresh_after_write()
         return jsonify({"success": True, "deleted": res.rowcount, "soft": soft}), 200
     except Exception as e:
         return _ce_error(str(e), 500)

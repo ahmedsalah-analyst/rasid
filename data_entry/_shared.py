@@ -2,7 +2,8 @@
 import io, json, os, tempfile, uuid
 from flask import request, jsonify, session, g
 from sqlalchemy import text
-import core, reports
+import core
+import lookups
 from core import (_db, limiter, logger, _ce_error,
     login_required, db_required, require_table_action, _filter_allowed_tables)
 
@@ -13,40 +14,13 @@ _NUMERIC_TYPES = {"int", "bigint", "smallint", "tinyint", "mediumint",
 _DATE_TYPES = {"date", "datetime", "timestamp"}
 
 
-LOOKUP_MAP = {
-    "مركز التكلفة": [
-        {"field": "نوع اليومية", "text": "نوع اليومية", "id": "كود نوع اليومية",
-         "lk": "نوع اليومية", "lk_id": "id", "lk_label": "نوع اليومية"},
-    ],
-    "تحليل التكاليف": [
-        {"field": "نوع اليومية", "text": "نوع اليومية", "id": "كود نوع اليومية",
-         "lk": "نوع اليومية", "lk_id": "id", "lk_label": "نوع اليومية"},
-    ],
-    "جدول مقاولات الباطن": [
-        {"field": "كود المقاول", "text": None, "id": "كود المقاول",
-         "lk": "المقاولين", "lk_id": "كود المقاول", "lk_label": "اسم المقاول"},
-        {"field": "كود النشاط", "text": None, "id": "كود النشاط",
-         "lk": "النشاط", "lk_id": "id", "lk_label": "النشاط"},
-        {"field": "كود الوحدة", "text": None, "id": "كود الوحدة",
-         "lk": "الوحدة", "lk_id": "id", "lk_label": "الوحدة"},
-    ],
-    "المشاريع": [
-        {"field": "Status", "text": "Status", "id": "id_project_Status",
-         "lk": "حاله المشروع", "lk_id": "id", "lk_label": "حاله المشروع"},
-        {"field": "Contract_Status", "text": "Contract_Status", "id": "id_Contract_Status",
-         "lk": "حالة الاعتماد", "lk_id": "id", "lk_label": "حاله الاعتماد"},
-        {"field": "Pzone_Role", "text": "Pzone_Role", "id": "id_Pzone_Role",
-         "lk": "pzone_role", "lk_id": "id", "lk_label": "Pzone_Role"},
-        {"field": "كود العملة", "text": None, "id": "كود العملة",
-         "lk": "العملة", "lk_id": "id", "lk_label": "العملة"},
-        {"field": "id_Project_Area", "text": None, "id": "id_Project_Area",
-         "lk": "المناطق", "lk_id": "id", "lk_label": "المنطقة"},
-    ],
-}
-
-
 def _lookup_specs(table):
-    return LOOKUP_MAP.get(table, [])
+    """أعمدة الـlookup للجدول — من الـ Foreign Keys + تعديلات الأدمن (lookups.py)."""
+    try:
+        return lookups.specs(table)
+    except Exception as e:
+        logger.warning("lookup specs failed (%s): %s", table, e)
+        return []
 
 
 def _apply_column_mapping(df, mapping):
@@ -112,7 +86,7 @@ def _resolve_lookup_names(df, table):
                 textcol = s.get("text")
                 if not idcol:
                     continue
-                # مصدر الاسم: عمود الـtext (نمط اسم+كود زي المشاريع) وإلا عمود الـid
+                # مصدر الاسم: عمود الـtext (نمط اسم+كود جنب بعض) وإلا عمود الـid
                 # نفسه (نمط كود-فقط زي كود النشاط اللي اتربط باسم بعد الـmapping).
                 src = textcol if (textcol and textcol in df.columns) else (idcol if idcol in df.columns else None)
                 if src is None:
@@ -137,7 +111,7 @@ def _resolve_lookup_names(df, table):
                         return v
                     return label_to_id.get(sv, v)   # اسم → كود، وإلا يفضل زيّه
 
-                # نملّى عمود الكود من مصدر الاسم (بيضيفه لو مش موجود — زي المشاريع)
+                # نملّى عمود الكود من مصدر الاسم (بيضيفه لو مش موجود)
                 df[idcol] = df[src].map(_resolve)
     except Exception as e:
         logger.warning("_resolve_lookup_names error (%s): %s", table, e)
@@ -299,7 +273,7 @@ def _cell_issue(val, meta):
     return None
 
 
-_VALIDATE_SKIP = {"created_at", "updated_at", "created_by", "updated_by", "مسلسل"}
+_VALIDATE_SKIP = {"created_at", "updated_at", "created_by", "updated_by"}
 
 
 def _validate_slice(page_df, schema):
@@ -337,7 +311,7 @@ def _table_pk_and_label(conn, table):
 
 
 def _log_sheet_edit(table, sheet, records):
-    """يسجّل تعديلات المحرّر inline في audit_log كـ source='sheet_edit' (best-effort)."""
+    """يسجّل تعديلات المحرّر inline في rasid_audit_log كـ source='sheet_edit' (best-effort)."""
     engine = _db.get_engine()
     if engine is None or not records:
         return
@@ -350,7 +324,7 @@ def _log_sheet_edit(table, sheet, records):
     try:
         with engine.begin() as conn:
             conn.execute(text(
-                "INSERT INTO audit_log (table_name, operation, pk_value, changes, rows_affected, "
+                "INSERT INTO rasid_audit_log (table_name, operation, pk_value, changes, rows_affected, "
                 "status, changed_by, ip_address, changed_at, user_id, source, batch_id) "
                 "VALUES (:t, 'EDIT', :pk, :ch, :ra, 'success', :by, :ip, NOW(), :uid, 'sheet_edit', :bid)"
             ), {
@@ -384,8 +358,7 @@ def _insertable_columns(table):
     """أسماء الأعمدة اللي اليوزر بيملاها يدوي (بعد استبعاد النظام/المحسوب/التلقائي
     وإخفاء العمود الرقمي للـlookup — بنسيب العمود الودود بس)."""
     # is_deleted مش هنا — عايزينه يظهر في قايمة الربط ويترفع (تحكّم يدوي في الحذف الناعم)
-    # مسلسل = مفتاح داخلي بيتولّد تلقائي والرفع بيتجاهله دايماً → نخبّيه.
-    SKIP = {"created_at", "created_by", "updated_at", "updated_by", "مسلسل"}
+    SKIP = {"created_at", "created_by", "updated_at", "updated_by"}
     specs = _lookup_specs(table)
     hide = {s["id"] for s in specs if s.get("text") and s.get("id")}
     engine = _db.get_engine()
@@ -477,8 +450,6 @@ def _run_df_write(fn, df, table, by_kw):
             progress_callback=lambda _: None,
         )
         result["logs"] = logs
-        if result.get("success"):
-            reports._reports_refresh_after_write()
         return jsonify(result), 200
     except _db.InvalidTableError as e:
         return jsonify({"success": False, "message": str(e), "logs": logs}), 400
@@ -539,7 +510,7 @@ def _sheet_col_diff(df, schema):
 def _write_app_audit(conn, table, operation, pkval, changes, rows, bid):
     """يكتب صف audit على مستوى التطبيق (source='app'). pk_value=None = صف ملخّص فقط."""
     conn.execute(text(
-        "INSERT INTO audit_log (table_name, operation, pk_value, changes, source, batch_id, "
+        "INSERT INTO rasid_audit_log (table_name, operation, pk_value, changes, source, batch_id, "
         "rows_affected, status, changed_by, user_id, ip_address, changed_at) "
         "VALUES (:t, :op, :pk, :ch, 'app', :b, :ra, 'success', :by, :uid, :ip, NOW())"
     ), {"t": table, "op": operation, "pk": (str(pkval) if pkval is not None else None),
@@ -548,4 +519,4 @@ def _write_app_audit(conn, table, operation, pkval, changes, rows, bid):
         "uid": session.get("user_id"), "ip": request.remote_addr})
 
 
-__all__ = ['LOOKUP_MAP', '_DATE_TYPES', '_NUMERIC_TYPES', '_TABLEEDIT_SKIP', '_VALIDATE_SKIP', '_apply_column_mapping', '_cell_issue', '_editable_columns', '_fetch_row', '_filter_where', '_friendly_db_error', '_has_audit_triggers', '_insertable_columns', '_load_sheet_mapped', '_log_sheet_edit', '_lookup_issues', '_lookup_options', '_lookup_specs', '_normalize_enum_values', '_resolve_lookup_names', '_run_df_write', '_save_sheet_back', '_set_audit_session', '_sheet_col_diff', '_sheet_issue_rows', '_table_pk_and_label', '_table_schema', '_validate_slice', '_write_app_audit']
+__all__ = ['_DATE_TYPES', '_NUMERIC_TYPES', '_TABLEEDIT_SKIP', '_VALIDATE_SKIP', '_apply_column_mapping', '_cell_issue', '_editable_columns', '_fetch_row', '_filter_where', '_friendly_db_error', '_has_audit_triggers', '_insertable_columns', '_load_sheet_mapped', '_log_sheet_edit', '_lookup_issues', '_lookup_options', '_lookup_specs', '_normalize_enum_values', '_resolve_lookup_names', '_run_df_write', '_save_sheet_back', '_set_audit_session', '_sheet_col_diff', '_sheet_issue_rows', '_table_pk_and_label', '_table_schema', '_validate_slice', '_write_app_audit']

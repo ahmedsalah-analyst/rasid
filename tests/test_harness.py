@@ -32,10 +32,8 @@ def test_external_host_lookup_or_connect_is_refused(host):
 
 
 def test_app_points_at_the_temporary_server(db_server):
-    for mod in (db_conn, config):
-        assert mod.DEFAULT_SERVER_NAME == "127.0.0.1"
-        assert int(mod.DEFAULT_PORT) == db_server.port
-        assert mod.DEFAULT_DATABASE_NAME == TEST_DB
+    c = db_conn.connection_params()
+    assert c["host"] == "127.0.0.1" and c["port"] == db_server.port and c["database"] == TEST_DB
 
 
 def test_both_engines_reach_the_temporary_database():

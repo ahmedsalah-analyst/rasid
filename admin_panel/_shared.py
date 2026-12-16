@@ -1,6 +1,6 @@
 """
 _shared.py — helpers وثوابت مشتركة بين موديولات لوحة الأدمن.
-(باسورد اللوحة + قفل المحاولات + فحص وجود audit_log + whitelist سلة المحذوفات)
+(باسورد اللوحة + قفل المحاولات + فحص وجود rasid_audit_log + جداول سلة المحذوفات)
 الموديولات التانية بتعمل: from ._shared import *
 """
 import json
@@ -11,7 +11,7 @@ import bcrypt
 from flask import request, jsonify, session
 
 from core import (
-    _db, ADMIN_DIR, ADMIN_PERMISSIONS, _SYSTEM_TABLES, BASE_DIR,
+    _db, ADMIN_DIR, ADMIN_PERMISSIONS, is_system_table, hidden_tables, BASE_DIR,
     limiter, logger, _admin_error, _admin_authed, is_logged_in,
     admin_required, db_required, render_versioned_page, validate_password_strength,
     restrict_file_perms as _restrict_file_perms, set_audit_actor, parse_pks,
@@ -118,25 +118,38 @@ def _audit_table_exists(conn):
     from sqlalchemy import text
     return conn.execute(text(
         "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES "
-        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'audit_log'"
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'rasid_audit_log'"
     )).scalar() > 0
 
 
-# whitelist سلة المحذوفات: جدول الشغل -> (عمود المفتاح، عمود العرض). الأسماء ثابتة
-# (مش من المستخدم) فآمنة ضد الـ SQL injection؛ قيمة المفتاح دايماً parametrized.
-SOFT_DELETE_TABLES = {
-    "المشاريع":       {"pk": "كود المشروع",        "label": "اسم المشروع"},
-    "تحليل التكاليف": {"pk": "مسلسل",              "label": "شرح القيد"},
-    "مركز التكلفة":   {"pk": "id",                 "label": "الملاحظات"},
-    "شجرة الحسابات":  {"pk": "كود تفاصيل التكاليف", "label": "تفاصيل التكاليف"},
-}
+def soft_delete_tables():
+    """{table: {"pk": ..., "label": ...}} لكل جدول شغل فيه عمود is_deleted (الحذف القابل للاسترجاع).
+    الأسماء جاية من information_schema (مش من المستخدم) فآمنة بين backticks."""
+    from sqlalchemy import text
+    import lookups
+    engine = _db.get_engine() if _db else None
+    if engine is None:
+        return {}
+    with engine.connect() as conn:
+        names = [r[0] for r in conn.execute(text(
+            "SELECT TABLE_NAME FROM information_schema.COLUMNS "
+            "WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'is_deleted' ORDER BY TABLE_NAME"))]
+    hidden = hidden_tables()
+    out = {}
+    for t in names:
+        if is_system_table(t) or t in hidden:
+            continue
+        pk = _db.get_primary_key(t)
+        if pk:
+            out[t] = {"pk": pk, "label": lookups.label_column(t, pk)}
+    return out
 
 
 __all__ = [
     "json", "bcrypt", "request", "jsonify", "session",
-    "_db", "ADMIN_DIR", "ADMIN_PERMISSIONS", "_SYSTEM_TABLES",
+    "_db", "ADMIN_DIR", "ADMIN_PERMISSIONS", "is_system_table",
     "limiter", "logger", "_admin_error", "_admin_authed", "is_logged_in",
     "admin_required", "db_required", "render_versioned_page", "validate_password_strength",
     "set_audit_actor", "parse_pks", "ADMIN_PW_HASH", "_admin_lock_key", "_admin_ip_locked", "_admin_login_record_fail", "_admin_login_clear",
-    "_audit_table_exists", "SOFT_DELETE_TABLES",
+    "_audit_table_exists", "soft_delete_tables",
 ]

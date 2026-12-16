@@ -27,9 +27,9 @@ def sqlite_engine(monkeypatch):
                 updated_at TEXT
             )
         """))
-        # السجل الموحّد (audit_log) — log_activity بيكتب فيه صف source='app'
+        # السجل الموحّد (rasid_audit_log) — log_activity بيكتب فيه صف source='app'
         conn.execute(text("""
-            CREATE TABLE audit_log (
+            CREATE TABLE rasid_audit_log (
                 id INTEGER PRIMARY KEY,
                 source TEXT, batch_id TEXT, table_name TEXT, operation TEXT,
                 pk_value TEXT, changes TEXT, rows_affected INTEGER, status TEXT,
@@ -101,11 +101,11 @@ def test_invalid_table_still_rejected_with_real_engine(sqlite_engine):
 
 
 def test_activity_log_written_to_unified_audit(sqlite_engine):
-    # log_activity بقى بيكتب في audit_log كصف source='app' (بعد دمج app_activity_log)
+    # log_activity بقى بيكتب في rasid_audit_log كصف source='app' (بعد دمج app_activity_log)
     _db.log_activity(1, "tester", "projects", "Insert", 2, "success", ip="10.0.0.9", batch_id="b-123")
     with sqlite_engine.connect() as conn:
         row = conn.execute(text(
             "SELECT source, operation, rows_affected, status, changed_by, ip_address, batch_id "
-            "FROM audit_log WHERE source='app'"
+            "FROM rasid_audit_log WHERE source='app'"
         )).fetchone()
     assert row == ("app", "INSERT", 2, "success", "tester", "10.0.0.9", "b-123")

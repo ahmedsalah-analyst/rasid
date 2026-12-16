@@ -1,82 +1,29 @@
 """
-P Zone - إعدادات الاتصال بقاعدة البيانات (MySQL)
-==================================================
+config.py — التحقق من دخول المستخدمين وقفل الحساب.
+
+الاتصال بالقاعدة في db_conn.py (مصدر واحد للإعدادات و pool واحد)؛ get_engine هنا
+مجرد اسم تاني له عشان النداءات القديمة تفضل شغّالة.
 """
 import logging
 import os
-import sys
-import urllib
-from sqlalchemy import create_engine, text
-from sqlalchemy.pool import QueuePool
+
 import bcrypt
+from sqlalchemy import text
 
-try:
-    import pymysql  # noqa: F401 — مطلوبة لـ SQLAlchemy dialect "mysql+pymysql"
-    _PYMYSQL_AVAILABLE = True
-except ImportError:
-    _PYMYSQL_AVAILABLE = False
+import db_conn
 
-# ملاحظة: إعداد اللوجات (console + ملف بيتدوّر) بيتعمل مرّة واحدة في core.py.
-# مبنعملوش هنا عشان ميتكررش.
 logger = logging.getLogger(__name__)
 
-# ── مصدر واحد لإعدادات الاتصال: db_conn.py اللي في نفس المشروع ──
-# (كان فيه هنا استيراد من مجلد ../excel_sqlserver-uploader المجاور، فملف من خارج
-# المشروع كان ممكن يحل محل ملف المشروع. اتشال في R0.)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import db_conn as _dbc  # noqa: E402
-DEFAULT_SERVER_NAME   = _dbc.DEFAULT_SERVER_NAME
-DEFAULT_DATABASE_NAME = _dbc.DEFAULT_DATABASE_NAME
-DEFAULT_PORT          = _dbc.DEFAULT_PORT
-DEFAULT_USERNAME      = _dbc.DEFAULT_USERNAME
-DEFAULT_PASSWORD      = _dbc.DEFAULT_PASSWORD
-
-USERS_TABLE     = "app_users"
-USERNAME_COLUMN = "Username"
-PASSWORD_COLUMN = "Password_Hash"
+USERS_TABLE = "rasid_users"
 
 # ── قفل الحساب بعد محاولات دخول فاشلة (قابل للضبط من متغيرات البيئة) ──
 LOCKOUT_THRESHOLD = int(os.environ.get("LOGIN_LOCKOUT_THRESHOLD", "5"))   # عدد المحاولات
 LOCKOUT_MINUTES   = int(os.environ.get("LOGIN_LOCKOUT_MINUTES", "15"))    # مدة القفل بالدقايق
 
-_engines: dict = {}
 
-def _build_engine(srv: str, db: str):
-    if not _PYMYSQL_AVAILABLE:
-        raise RuntimeError("pymysql غير متاح — لازم تتثبت عشان تتصل بـ MySQL.")
-    usr = urllib.parse.quote_plus(DEFAULT_USERNAME)
-    pwd = urllib.parse.quote_plus(DEFAULT_PASSWORD)
-    url = f"mysql+pymysql://{usr}:{pwd}@{srv}:{DEFAULT_PORT}/{db}?charset=utf8mb4"
-    return create_engine(
-        url,
-        poolclass=QueuePool,
-        pool_size=5,
-        max_overflow=10,
-        pool_timeout=30,
-        pool_recycle=1800,
-        pool_pre_ping=True,
-    )
+def get_engine(*_args, **_kwargs):
+    return db_conn.get_engine()
 
-def get_engine(server: str = None, database: str = None, user_id=None):
-    # user_id متجاهَل عمدًا: engine مشترك واحد لكل (server, database) — الـpool
-    # بيتشارك بين كل المستخدمين بدل ما كل واحد ياخد pool صغير خاص بيهدر اتصالات.
-    srv = (server or DEFAULT_SERVER_NAME).strip()
-    db  = (database or DEFAULT_DATABASE_NAME).strip()
-    key = ("db", srv.lower(), db.lower())
-
-    if key not in _engines or _engines[key] is None:
-        try:
-            _engines[key] = _build_engine(srv, db)
-        except RuntimeError as e:
-            logger.error("ENGINE CREATION RuntimeError (key=%s): %s", key, e)
-            _engines[key] = None
-            return None
-        except Exception as e:
-            logger.error("ENGINE CREATION ERROR (key=%s): %s", key, e)
-            _engines[key] = None
-            return None
-
-    return _engines.get(key)
 
 def verify_user(Username: str, plain_password: str, ip: str = None) -> dict:
     """
@@ -101,11 +48,11 @@ def verify_user(Username: str, plain_password: str, ip: str = None) -> dict:
     try:
         with engine.begin() as conn:
             row = conn.execute(text(
-                "SELECT user_id, Password_Hash, Name, permissions, allowed_tables, "
+                "SELECT user_id, password_hash, name, role, allowed_tables, "
                 "failed_attempts, locked_until, "
                 "(locked_until IS NOT NULL AND locked_until > NOW()) AS is_locked, "
                 "last_login, last_login_ip, idle_exempt "
-                f"FROM {USERS_TABLE} WHERE Username = :username"
+                f"FROM {USERS_TABLE} WHERE username = :username"
             ), {"username": Username.strip()}).fetchone()
 
             if row is None:

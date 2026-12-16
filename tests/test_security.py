@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_security_headers_present_on_every_response(client):
     res = client.get("/api/me")
     assert res.headers["X-Content-Type-Options"] == "nosniff"
@@ -6,42 +9,16 @@ def test_security_headers_present_on_every_response(client):
     assert "default-src 'self'" in res.headers["Content-Security-Policy"]
 
 
-def test_csp_dashboard_allows_map_tiles_only(client):
-    # المكتبات بقت محلية (frontend/vendor) — الداشبورد محتاج بس بلاطات الخريطة من openstreetmap
-    res = client.get("/dashboard/")
-    csp = res.headers["Content-Security-Policy"]
-    assert "tile.openstreetmap.org" in csp
-    assert "unpkg.com" not in csp
-    assert "cdn.jsdelivr.net" not in csp
+def test_csp_allows_no_external_hosts(client):
+    csp = client.get("/api/me").headers["Content-Security-Policy"]
+    for host in ("openstreetmap", "unpkg.com", "cdn.jsdelivr.net", "http:"):
+        assert host not in csp
 
 
-def test_csp_is_strict_outside_dashboard(client):
-    res = client.get("/api/me")
-    csp = res.headers["Content-Security-Policy"]
-    assert "unpkg.com" not in csp
-    assert "cdn.jsdelivr.net" not in csp
-
-
-def test_dashboard_redirects_without_trailing_slash(client):
-    res = client.get("/dashboard", follow_redirects=False)
-    assert res.status_code in (301, 308)
-    assert res.headers["Location"].endswith("/dashboard/")
-
-
-def test_dashboard_serves_index_when_logged_in(auth_client):
-    res = auth_client.get("/dashboard/")
-    assert res.status_code == 200
-    assert b"<html" in res.data.lower()
-
-
-def test_dashboard_assets_require_login(client):
-    res = client.get("/dashboard/assets/css/style.css")
-    assert res.status_code == 401
-
-
-def test_dashboard_assets_served_when_logged_in(auth_client):
-    res = auth_client.get("/dashboard/assets/css/style.css")
-    assert res.status_code == 200
+@pytest.mark.parametrize("path", ["/dashboard/", "/customer/", "/crm/", "/subcontract/", "/reconcile/",
+                                  "/api/reports/dashboard-data", "/api/customer-invoices", "/api/data-date"])
+def test_removed_pzone_pages_are_gone(auth_client, path):
+    assert auth_client.get(path).status_code == 404
 
 
 def test_static_route_blocks_python_source(client):
@@ -56,7 +33,7 @@ def test_static_route_blocks_env_and_config_files(client):
 
 
 def test_static_route_serves_allowed_extension(client):
-    res = client.get("/img/logo.PNG")
+    res = client.get("/img/logo.png")
     assert res.status_code == 200
 
 
@@ -159,5 +136,5 @@ def test_static_assets_are_exempt_from_rate_limit(client):
     الافتراضي لمستخدم واحد شغال عادي — الأصول الثابتة والصفحات لازم تكون معفيّة.
     """
     for _ in range(60):
-        res = client.get("/img/logo.PNG")
+        res = client.get("/img/logo.png")
         assert res.status_code == 200

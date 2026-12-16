@@ -38,6 +38,15 @@ body {
 
 .video-overlay { background: rgba(10, 10, 25, 0.65); }
 
+/* الخلفية الافتراضية لراصد (لما الشركة ماتحطش صورة/فيديو): تدرّج من ألوان الهوية */
+.rasid-default-bg {
+    background:
+        radial-gradient(ellipse at 20% 10%, rgba(31, 95, 214, 0.55), transparent 55%),
+        radial-gradient(ellipse at 85% 90%, rgba(15, 42, 92, 0.9), transparent 60%),
+        linear-gradient(160deg, #0F2A5C 0%, #0D121C 100%);
+}
+.rasid-default-bg .video-overlay { background: rgba(10, 10, 25, 0.25); }
+
 /* ══════════════════════════════════════════
    الحاوية الرئيسية (بتكبر بعد الدخول)
    ══════════════════════════════════════════ */

@@ -1,7 +1,7 @@
 """
 pages.py — تقديم الصفحات والملفات الثابتة.
 
-الصفحة الرئيسية عامة، ولوحة Cost و Cost Entry محميّة (للمسجّل دخول فقط).
+الصفحة الرئيسية عامة، وإدارة البيانات ولوحة الأدمن محميّة (للمسجّل دخول فقط).
 كل الروابط دي معفيّة من الـ rate limit الافتراضي (صفحة فيها فيديو + خطوط +
 iframe بسهولة تعدّي 50 طلب/ساعة لمستخدم واحد شغّال عادي).
 """
@@ -9,11 +9,10 @@ import os
 
 from flask import Blueprint, jsonify, send_from_directory, session, Response
 
+import core
 from core import (
-    BASE_DIR, DASHBOARD_DIR, CUSTOMER_DIR, COST_ENTRY_DIR, CRM_DIR, SUBCONTRACT_DIR, RECONCILE_DIR,
-    limiter, is_logged_in, _can_see_reconcile,
-    render_versioned_page, SHARED_DIR, IMG_DIR, VENDOR_DIR, HOME_DIR, ADMIN_DIR, BRAND, APP_NAME,
-    PWA_THEME_COLOR, PWA_BG_COLOR,
+    BASE_DIR, COST_ENTRY_DIR, limiter, is_logged_in,
+    render_versioned_page, SHARED_DIR, IMG_DIR, VENDOR_DIR, HOME_DIR, ADMIN_DIR,
 )
 
 bp_pages = Blueprint("pages", __name__)
@@ -44,36 +43,50 @@ def root():
 @bp_pages.route("/manifest.webmanifest")
 @limiter.exempt
 def pwa_manifest():
-    # القالب فيه {brand} — بيتحقن باسم الشركة من core.BRAND (مصدر واحد)
+    # الاسم والألوان من إعدادات الهوية (rasid_settings) — القالب فيه {app_name}/{brand}/{pwa_*}
+    import json as _json
+    name = core.brand_name("ar")
     with open(os.path.join(BASE_DIR, "manifest.webmanifest"), encoding="utf-8") as f:
-        body = (f.read().replace("{app_name}", APP_NAME).replace("{brand}", BRAND)
-                .replace("{pwa_theme}", PWA_THEME_COLOR).replace("{pwa_bg}", PWA_BG_COLOR))
+        tpl = f.read()
+    esc = lambda v: _json.dumps(str(v))[1:-1]   # نص آمن جوّه JSON
+    body = (tpl.replace("{app_name}", esc(name)).replace("{brand}", esc(name))
+               .replace("{pwa_theme}", esc(core.setting("color_theme")))
+               .replace("{pwa_bg}", esc(core.setting("color_background"))))
     return Response(body, mimetype="application/manifest+json")
 
 
-# ── brand.js يتولّد من السيرفر: اسم الشركة من core.BRAND (مصدر واحد لكل النصوص) ──
+# قالب brand.js — __DATA__ بيتبدّل بـ JSON فيه الاسم بالعربي والإنجليزي والألوان
+_BRAND_JS = r"""/* مُتولّد من إعدادات الهوية — بيتغيّر من لوحة الأدمن */
+(function () {
+  var D = __DATA__;
+  function lang() { try { return localStorage.getItem('pz_lang') === 'ar' ? 'ar' : 'en'; } catch (e) { return 'en'; } }
+  var B = D[lang()] || D.ar;
+  window.PZ_BRAND = B; window.PZ_APP_NAME = B; window.RASID_BRAND = D;
+  function apply() {
+    B = D[lang()] || D.ar; window.PZ_BRAND = B; window.PZ_APP_NAME = B;
+    document.querySelectorAll('[data-brand]').forEach(function (el) { el.textContent = B; });
+    document.querySelectorAll('[data-app-name]').forEach(function (el) { el.textContent = B; });
+    document.querySelectorAll('[data-brand-alt]').forEach(function (el) { el.setAttribute('alt', B); });
+    var m = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (m) m.setAttribute('content', B);
+    var mt = document.querySelector('meta[name="theme-color"]'); if (mt && D.theme) mt.setAttribute('content', D.theme);
+    if (D.primary) document.documentElement.style.setProperty('--brand-primary', D.primary);
+    document.title = document.title.replace(/\{brand\}|\{app_name\}/g, B);
+  }
+  window.RASID_APPLY_BRAND = apply;
+  if (document.readyState !== 'loading') apply(); else document.addEventListener('DOMContentLoaded', apply);
+})();
+"""
+
+
+# ── brand.js يتولّد من السيرفر: الاسم (عربي/إنجليزي) والألوان من إعدادات الهوية ──
 @bp_pages.route("/shared/brand.js")
 @limiter.exempt
 def brand_js():
     import json as _json
-    b = _json.dumps(BRAND)         # هروب آمن للنص داخل JS
-    a = _json.dumps(APP_NAME)
-    tc = _json.dumps(PWA_THEME_COLOR)
-    js = (
-        "/* مُتولّد من core.BRAND/APP_NAME/PWA_THEME_COLOR — غيّرهم من هناك بس */\n"
-        "(function(){var B=" + b + ",A=" + a + ",TC=" + tc + ";window.PZ_BRAND=B;window.PZ_APP_NAME=A;\n"
-        "function apply(){\n"
-        "  document.querySelectorAll('[data-brand]').forEach(function(el){el.textContent=B;});\n"
-        "  document.querySelectorAll('[data-app-name]').forEach(function(el){el.textContent=A;});\n"
-        "  document.querySelectorAll('[data-brand-alt]').forEach(function(el){el.setAttribute('alt',B);});\n"
-        "  var m=document.querySelector('meta[name=\"apple-mobile-web-app-title\"]');if(m)m.setAttribute('content',B);\n"
-        "  var mt=document.querySelector('meta[name=\"theme-color\"]');if(mt)mt.setAttribute('content',TC);\n"
-        "  if(document.title.indexOf('{brand}')>=0)document.title=document.title.replace(/\\{brand\\}/g,B);\n"
-        "  if(document.title.indexOf('{app_name}')>=0)document.title=document.title.replace(/\\{app_name\\}/g,A);\n"
-        "}\n"
-        "if(document.readyState!=='loading')apply();else document.addEventListener('DOMContentLoaded',apply);\n"
-        "})();\n"
-    )
+    data = _json.dumps({"ar": core.brand_name("ar"), "en": core.brand_name("en"),
+                        "theme": core.setting("color_theme"), "primary": core.setting("color_primary")},
+                       ensure_ascii=False)
+    js = _BRAND_JS.replace("__DATA__", data.replace("</", "<\\/"))   # يمنع قفل <script> من جوّه النص
     resp = Response(js, mimetype="application/javascript")
     resp.headers["Cache-Control"] = "no-cache"
     return resp
@@ -87,57 +100,6 @@ def pwa_service_worker():
     resp.headers["Service-Worker-Allowed"] = "/"      # scope كامل الموقع
     resp.headers["Cache-Control"] = "no-cache"        # يتحدّث بسرعة لمّا نغيّره
     return resp
-
-
-# لوحة Power BI to Web — لازم شرطة "/" في الآخر عشان لينكات الـ CSS/JS النسبية تتحل صح
-@bp_pages.route("/dashboard/")
-@limiter.exempt
-def dashboard():
-    if not is_logged_in():
-        return jsonify({"message": "غير مصرّح"}), 401
-    return render_versioned_page(DASHBOARD_DIR, "index.html")
-
-
-@bp_pages.route("/dashboard/<path:filename>")
-@limiter.exempt
-def dashboard_assets(filename):
-    if not is_logged_in():
-        return jsonify({"message": "غير مصرّح"}), 401
-    return send_from_directory(DASHBOARD_DIR, filename)
-
-
-# تقرير مستخلصات العملاء — نفس نمط لوحة Cost (شرطة "/" في الآخر للينكات النسبية)
-@bp_pages.route("/customer/")
-@limiter.exempt
-def customer_page():
-    if not is_logged_in():
-        return jsonify({"message": "غير مصرّح"}), 401
-    return render_versioned_page(CUSTOMER_DIR, "index.html")
-
-
-@bp_pages.route("/customer/<path:filename>")
-@limiter.exempt
-def customer_assets(filename):
-    if not is_logged_in():
-        return jsonify({"message": "غير مصرّح"}), 401
-    return send_from_directory(CUSTOMER_DIR, filename)
-
-
-# CRM (عرض فقط) — بروفايل العملاء ومقاولين الباطن
-@bp_pages.route("/crm/")
-@limiter.exempt
-def crm_page():
-    if not is_logged_in():
-        return jsonify({"message": "غير مصرّح"}), 401
-    return render_versioned_page(CRM_DIR, "index.html")
-
-
-@bp_pages.route("/crm/<path:filename>")
-@limiter.exempt
-def crm_assets(filename):
-    if not is_logged_in():
-        return jsonify({"message": "غير مصرّح"}), 401
-    return send_from_directory(CRM_DIR, filename)
 
 
 @bp_pages.route("/cost-entry/")
@@ -154,47 +116,6 @@ def cost_entry_assets(filename):
     if not is_logged_in():
         return jsonify({"message": "غير مصرّح"}), 401
     return send_from_directory(COST_ENTRY_DIR, filename)
-
-
-@bp_pages.route("/subcontract/")
-@limiter.exempt
-def subcontract_page():
-    if not is_logged_in():
-        return jsonify({"message": "غير مصرّح"}), 401
-    return render_versioned_page(SUBCONTRACT_DIR, "report.html")
-
-
-@bp_pages.route("/subcontract/<path:filename>")
-@limiter.exempt
-def subcontract_assets(filename):
-    if not is_logged_in():
-        return jsonify({"message": "غير مصرّح"}), 401
-    import os
-    ext = os.path.splitext(filename)[1].lower()
-    if ext not in _STATIC_EXTENSIONS:
-        return jsonify({"message": "Not found"}), 404
-    return send_from_directory(SUBCONTRACT_DIR, filename)
-
-
-@bp_pages.route("/reconcile/")
-@limiter.exempt
-def reconcile_page():
-    if not is_logged_in():
-        return jsonify({"message": "غير مصرّح"}), 401
-    if not _can_see_reconcile():
-        return jsonify({"message": "غير مصرّح"}), 403
-    return render_versioned_page(RECONCILE_DIR, "index.html")
-
-
-@bp_pages.route("/reconcile/<path:filename>")
-@limiter.exempt
-def reconcile_assets(filename):
-    if not is_logged_in():
-        return jsonify({"message": "غير مصرّح"}), 401
-    ext = os.path.splitext(filename)[1].lower()
-    if ext not in _STATIC_EXTENSIONS:
-        return jsonify({"message": "Not found"}), 404
-    return send_from_directory(RECONCILE_DIR, filename)
 
 
 # الأصول العامة تحت frontend/ (روابط ثابتة /shared /img /vendor /home)

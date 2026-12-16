@@ -2,7 +2,7 @@
 import io, json, os, tempfile, uuid
 from flask import request, jsonify, session, g, send_file
 from sqlalchemy import text
-import core, reports
+import core
 from core import (_db, limiter, logger, _ce_error,
     login_required, db_required, require_table_action, _filter_allowed_tables)
 from . import bp_data
@@ -10,7 +10,7 @@ from ._shared import *   # noqa: F401,F403 (helpers + constants)
 
 
 def _qi(name):
-    """اسم عمود بين backticks متأمّنة (بمضاعفة أي ` جوّه) — الأسماء هنا جاية من audit_log."""
+    """اسم عمود بين backticks متأمّنة (بمضاعفة أي ` جوّه) — الأسماء هنا جاية من rasid_audit_log."""
     return "`" + str(name).replace("`", "``") + "`"
 
 
@@ -20,7 +20,7 @@ def _qi(name):
 @db_required
 @require_table_action("view", source="args", need_sheet=False)
 def api_table_activity():
-    """آخر عمليات على الجدول من audit_log."""
+    """آخر عمليات على الجدول من rasid_audit_log."""
     table = g.ce_table
     engine = _db.get_engine()
     if engine is None:
@@ -29,7 +29,7 @@ def api_table_activity():
         with engine.connect() as conn:
             rows = conn.execute(text(
                 "SELECT operation, changed_by, changed_at, rows_affected, status, source, ip_address "
-                "FROM audit_log WHERE table_name = :t ORDER BY changed_at DESC, id DESC LIMIT 60"
+                "FROM rasid_audit_log WHERE table_name = :t ORDER BY changed_at DESC, id DESC LIMIT 60"
             ), {"t": table}).fetchall()
         items = [{
             "operation": r[0], "by": r[1],
@@ -93,8 +93,6 @@ def api_table_restore():
             stmt = text(f"UPDATE `{table}` SET `is_deleted` = 0 WHERE `{pk}` IN :vals AND `is_deleted` = 1"
                         ).bindparams(bindparam("vals", expanding=True))
             res = conn.execute(stmt, {"vals": pks})
-        if res.rowcount:
-            reports._reports_refresh_after_write()
         return jsonify({"success": True, "restored": res.rowcount, "requested": len(pks)}), 200
     except Exception as e:
         return _ce_error(str(e), 500)
@@ -120,11 +118,11 @@ def api_undo_last():
             # أحدث عملية لسه مااتّرجعناش عنها — بنتخطى أي batch اترجع عنه UNDO قبل كده
             # (التراجع بيمشي خطوة خطوة: كل نداء بياخد اللي قبله). كل UNDO بيسجّل batch اللي رجّعه.
             last = conn.execute(text(
-                "SELECT operation, batch_id, id, user_id FROM audit_log "
+                "SELECT operation, batch_id, id, user_id FROM rasid_audit_log "
                 "WHERE table_name = :t AND source = 'app' AND status = 'success' "
                 "AND operation <> 'UNDO' AND batch_id IS NOT NULL "
                 "AND batch_id NOT IN ("
-                "  SELECT JSON_UNQUOTE(JSON_EXTRACT(changes, '$.undid_batch')) FROM audit_log "
+                "  SELECT JSON_UNQUOTE(JSON_EXTRACT(changes, '$.undid_batch')) FROM rasid_audit_log "
                 "  WHERE table_name = :t AND operation = 'UNDO' AND changes IS NOT NULL"
                 ") "
                 "ORDER BY id DESC LIMIT 1"
@@ -142,7 +140,7 @@ def api_undo_last():
 
             # تفاصيل الصفوف من أي مصدر (trigger للجداول الأساسية، app للجداول من غير triggers)
             details = conn.execute(text(
-                "SELECT pk_value, operation, changes FROM audit_log "
+                "SELECT pk_value, operation, changes FROM rasid_audit_log "
                 "WHERE table_name = :t AND batch_id = :b AND pk_value IS NOT NULL"
             ), {"t": table, "b": bid}).fetchall()
             if not details:
@@ -189,14 +187,12 @@ def api_undo_last():
                         affected += r.rowcount
 
             conn.execute(text(
-                "INSERT INTO audit_log (table_name, operation, source, batch_id, rows_affected, "
+                "INSERT INTO rasid_audit_log (table_name, operation, source, batch_id, rows_affected, "
                 "status, changed_by, user_id, ip_address, changed_at, changes) "
                 "VALUES (:t, 'UNDO', 'app', :b, :ra, 'success', :by, :uid, :ip, NOW(), :ch)"
             ), {"t": table, "b": new_bid, "ra": affected, "by": session.get("username"),
                 "uid": session.get("user_id"), "ip": request.remote_addr,
                 "ch": json.dumps({"undid_batch": bid})})
-
-        reports._reports_refresh_after_write()
         return jsonify({"success": True, "undone": affected,
                         "message": f"اترجعنا عن آخر عملية ({op_app}) — {affected} صف"}), 200
     except Exception as e:
@@ -221,17 +217,17 @@ def api_my_operations():
     try:
         with engine.connect() as conn:
             rows = conn.execute(text(
-                "SELECT operation, changed_at, rows_affected, status FROM audit_log "
+                "SELECT operation, changed_at, rows_affected, status FROM rasid_audit_log "
                 "WHERE table_name = :t AND source = 'app' AND user_id = :uid AND id > :lid "
                 "ORDER BY id DESC LIMIT 100"
             ), {"t": table, "uid": uid, "lid": lid}).fetchall()
             # في تراجع متاح طالما لسه فيه عملية (مش UNDO) مااتّرجعناش عنها — بيمشي خطوة خطوة
             nxt = conn.execute(text(
-                "SELECT 1 FROM audit_log "
+                "SELECT 1 FROM rasid_audit_log "
                 "WHERE table_name = :t AND source = 'app' AND status = 'success' "
                 "AND operation <> 'UNDO' AND batch_id IS NOT NULL "
                 "AND batch_id NOT IN ("
-                "  SELECT JSON_UNQUOTE(JSON_EXTRACT(changes, '$.undid_batch')) FROM audit_log "
+                "  SELECT JSON_UNQUOTE(JSON_EXTRACT(changes, '$.undid_batch')) FROM rasid_audit_log "
                 "  WHERE table_name = :t AND operation = 'UNDO' AND changes IS NOT NULL"
                 ") LIMIT 1"
             ), {"t": table}).fetchone()

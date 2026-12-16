@@ -10,7 +10,7 @@
     THREADS   عدد الخيوط المتزامنة      (افتراضي 8)
 
 ملاحظة: خلف Tailscale Funnel كل الترافيك بييجي من 127.0.0.1، والتطبيق بيصلّح
-الـ IP الحقيقي من هيدر X-Forwarded-For (شوف _LoopbackProxyFix في app.py).
+الـ IP الحقيقي من هيدر X-Forwarded-For (شوف LoopbackProxyFix في core.py).
 """
 import logging
 import os
@@ -38,7 +38,7 @@ def main():
     start_background_jobs()   # تنظيف الرفعات القديمة + تحديث كاش التقارير
 
     # ident: بيغيّر اسم السيرفر اللي بيظهر في هيدر Server (بدل waitress الافتراضي)
-    serve(app, host=host, port=port, threads=threads, ident="PZone-CostControl")
+    serve(app, host=host, port=port, threads=threads, ident="Rasid")
 
 
 if __name__ == "__main__":

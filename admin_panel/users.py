@@ -10,7 +10,7 @@ def admin_available_tables():
     if not _db:
         return jsonify({"success": True, "tables": []}), 200
     try:
-        tables = [t for t in _db.get_all_tables() if t not in _SYSTEM_TABLES]
+        tables = [t for t in _db.get_all_tables() if not is_system_table(t)]
         return jsonify({"success": True, "tables": tables}), 200
     except Exception as e:
         return jsonify({"success": True, "tables": [], "message": str(e)}), 200
@@ -28,8 +28,8 @@ def admin_list_users():
         from sqlalchemy import text
         with engine.connect() as conn:
             rows = conn.execute(text(
-                "SELECT user_id, Username, Name, permissions, allowed_tables, idle_exempt "
-                "FROM app_users ORDER BY Username"
+                "SELECT user_id, username, name, role, allowed_tables, idle_exempt "
+                "FROM rasid_users ORDER BY username"
             )).fetchall()
         users = [
             {"user_id": r[0], "username": r[1], "name": r[2], "permissions": r[3],
@@ -73,7 +73,7 @@ def admin_add_user():
             set_audit_actor(conn, "admin-panel", ip=request.remote_addr, strict=True)
             try:
                 conn.execute(text(
-                    "INSERT INTO app_users (Username, Name, Password_Hash, permissions, allowed_tables, idle_exempt) "
+                    "INSERT INTO rasid_users (username, name, password_hash, role, allowed_tables, idle_exempt) "
                     "VALUES (:username, :name, :pw, :perm, :tables, :idle)"
                 ), {"username": username, "name": name, "pw": pw_hash, "perm": permissions,
                     "tables": allowed_tables, "idle": idle_exempt})
@@ -97,7 +97,7 @@ def admin_delete_user(user_id):
         from sqlalchemy import text
         with engine.begin() as conn:
             set_audit_actor(conn, "admin-panel", ip=request.remote_addr, strict=True)
-            result = conn.execute(text("DELETE FROM app_users WHERE user_id = :uid"), {"uid": user_id})
+            result = conn.execute(text("DELETE FROM rasid_users WHERE user_id = :uid"), {"uid": user_id})
         if result.rowcount == 0:
             return _admin_error("المستخدم مش موجود", 404)
         logger.info("ADMIN_USER_DELETED user_id=%s by_ip=%s", user_id, request.remote_addr)
@@ -125,7 +125,7 @@ def admin_change_password(user_id):
         with engine.begin() as conn:
             set_audit_actor(conn, "admin-panel", ip=request.remote_addr, strict=True)
             result = conn.execute(text(
-                "UPDATE app_users SET Password_Hash = :pw WHERE user_id = :uid"
+                "UPDATE rasid_users SET password_hash = :pw WHERE user_id = :uid"
             ), {"pw": pw_hash, "uid": user_id})
         if result.rowcount == 0:
             return _admin_error("المستخدم مش موجود", 404)
@@ -152,7 +152,7 @@ def admin_update_tables(user_id):
             # bump session_version عشان جلسة المستخدم الحالية تتحدّث فورًا بالصلاحيات
             # الجديدة (الجداول متخزّنة في الكوكي) — يتطرد ويعيد الدخول بصلاحيات محدّثة
             result = conn.execute(text(
-                "UPDATE app_users SET allowed_tables = :tables, "
+                "UPDATE rasid_users SET allowed_tables = :tables, "
                 "session_version = COALESCE(session_version, 0) + 1 WHERE user_id = :uid"
             ), {"tables": allowed_tables, "uid": user_id})
         if result.rowcount == 0:
@@ -179,7 +179,7 @@ def admin_update_idle_exempt(user_id):
         with engine.begin() as conn:
             set_audit_actor(conn, "admin-panel", ip=request.remote_addr, strict=True)
             result = conn.execute(text(
-                "UPDATE app_users SET idle_exempt = :ie WHERE user_id = :uid"
+                "UPDATE rasid_users SET idle_exempt = :ie WHERE user_id = :uid"
             ), {"ie": idle_exempt, "uid": user_id})
         if result.rowcount == 0:
             return _admin_error("المستخدم مش موجود", 404)

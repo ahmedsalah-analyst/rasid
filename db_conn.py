@@ -1,8 +1,6 @@
 # ══════════════════════════════════════════════════════════════
 # db_conn.py  —  Database Connection & Operations Layer (MySQL)
 # ══════════════════════════════════════════════════════════════
-import os
-import sys
 import json
 import logging
 import threading
@@ -12,13 +10,8 @@ import urllib.parse
 
 import numpy as np
 import dateutil.parser
-import bcrypt
 import pandas as pd
-from sqlalchemy import (
-    create_engine, text, inspect as sa_inspect,
-    MetaData, Table, Column, Integer, String, DateTime, Text,
-)
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy import create_engine, text, inspect as sa_inspect
 from sqlalchemy.pool import QueuePool
 
 try:
@@ -27,68 +20,30 @@ try:
 except ImportError:
     _PYMYSQL_AVAILABLE = False
 
-ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
-if ROOT_DIR not in sys.path:
-    sys.path.insert(0, ROOT_DIR)
+import settings
 
 logger = logging.getLogger(__name__)
 logger.addHandler(logging.NullHandler())
 
-# ── Power BI URL ───────────────────────────────────────────────
-POWER_BI_URL = (
-    "https://app.fabric.microsoft.com/reportEmbed"
-    "?reportId=85ef0449-bb2b-4747-87bc-fa568cf1f4f7"
-    "&autoAuth=true&ctid=1158e2d5-dc24-41ad-abce-62841076dbde"
-)
+# جداول راصد نفسه (كلها بتبدأ بـ rasid_) — مش جداول الشركة
+AUDIT_TABLE = "rasid_audit_log"
 
-# ── Config persistence ─────────────────────────────────────────
-_CONFIG_PATH = os.path.join(ROOT_DIR, "db_config.json")
+# ── إعدادات الاتصال: مصدر واحد هو settings.db_connection() ──
+# (متغيرات البيئة RASID_DB_* أو config.json في مجلد البيانات). مفيش قيم افتراضية
+# لسيرفر معيّن: لو مفيش إعداد، get_engine() بترجع None والبرنامج يشتغل "غير متصل".
+def connection_params() -> dict | None:
+    return settings.db_connection()
 
-def _load_config() -> dict:
-    try:
-        if os.path.exists(_CONFIG_PATH):
-            with open(_CONFIG_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
-    except Exception as e:
-        logger.warning("_load_config error: %s", e)
-    return {}
 
-def update_db_config(server: str, database: str,
-                     username: str = "", password: str = "",
-                     port=None) -> None:
-    global DEFAULT_SERVER_NAME, DEFAULT_DATABASE_NAME, DEFAULT_USERNAME, DEFAULT_PASSWORD
-    global DEFAULT_PORT
-    cfg = _load_config()
-    cfg["server"]   = server
-    cfg["database"] = database
-    cfg["username"] = username
-    cfg["password"] = password
-    if port is not None:
-        cfg["port"] = port
-    DEFAULT_SERVER_NAME   = server
-    DEFAULT_DATABASE_NAME = database
-    DEFAULT_USERNAME      = username
-    DEFAULT_PASSWORD      = password
-    DEFAULT_PORT          = cfg.get("port", DEFAULT_PORT)
-    with open(_CONFIG_PATH, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2, ensure_ascii=False)
+def _conn_attr(key, default=None):
+    c = connection_params()
+    return c[key] if c else default
 
-_cfg = _load_config()
-# الأولوية لمتغيرات البيئة (أأمن من الملف plaintext)، وإلا db_config.json كـ fallback:
-#   PZ_DB_SERVER / PZ_DB_DATABASE / PZ_DB_PORT / PZ_DB_USERNAME / PZ_DB_PASSWORD
-DEFAULT_SERVER_NAME   = os.environ.get("PZ_DB_SERVER")   or _cfg.get("server",   "26.1.4.164")
-DEFAULT_DATABASE_NAME = os.environ.get("PZ_DB_DATABASE") or _cfg.get("database", "project_costing")
-DEFAULT_USERNAME      = os.environ.get("PZ_DB_USERNAME") or _cfg.get("username", "")
-DEFAULT_PASSWORD      = os.environ.get("PZ_DB_PASSWORD") or _cfg.get("password", "")
-DEFAULT_PORT          = int(os.environ.get("PZ_DB_PORT") or _cfg.get("port") or 3306)
 
 # ── Engine cache ───────────────────────────────────────────────
 _engines: dict = {}
 _engines_lock = threading.Lock()
 _CHUNK_SIZE = 500
-
-_activity_log_lock        = threading.Lock()
-_activity_log_initialized = False
 
 
 def _now_egypt() -> datetime.datetime:
@@ -126,7 +81,7 @@ def normalize_columns(columns) -> set:
 
 # System / computed columns never written by the uploader
 _SYSTEM_COLS = {
-    "created_at", "updated_at", "created_by", "updated_by", "مسلسل"
+    "created_at", "updated_at", "created_by", "updated_by"
 }
 # ملاحظة: is_deleted مش نظامي هنا عن قصد — بيظهر في ربط الأعمدة ويترفع عشان اليوزر
 # يتحكّم في الحذف الناعم من الملف. لو الملف مفيهوش العمود، الـDB بيحط 0 افتراضي.
@@ -135,74 +90,54 @@ _SYSTEM_COLS = {
 # ══════════════════════════════════════════════════════════════
 # Engine helpers
 # ══════════════════════════════════════════════════════════════
-def _build_engine(srv, db):
+def _build_engine(c: dict):
     if not _PYMYSQL_AVAILABLE:
         raise RuntimeError("pymysql غير متاح — لازم تتثبت عشان تتصل بـ MySQL.")
-    port = DEFAULT_PORT or 3306
-    usr  = urllib.parse.quote_plus(DEFAULT_USERNAME or "")
-    pwd  = urllib.parse.quote_plus(DEFAULT_PASSWORD or "")
-    url  = f"mysql+pymysql://{usr}:{pwd}@{srv}:{port}/{db}?charset=utf8mb4"
-    return create_engine(
-        url,
-        poolclass=QueuePool,
-        pool_size=2,
-        max_overflow=3,
-        pool_timeout=20,
-        pool_pre_ping=True,
-    )
+    usr = urllib.parse.quote_plus(c["user"] or "")
+    pwd = urllib.parse.quote_plus(c["password"] or "")
+    url = f"mysql+pymysql://{usr}:{pwd}@{c['host']}:{c['port']}/{c['database']}?charset=utf8mb4"
+    # pool واحد للبرنامج كله (كان فيه pool تاني في config.py) — كفاية لـ 8 خيوط waitress
+    return create_engine(url, poolclass=QueuePool, pool_size=10, max_overflow=10,
+                         pool_timeout=20, pool_recycle=1800, pool_pre_ping=True)
 
 
-def get_engine(server=None, database=None, user_id=None):
-    """إرجاع SQLAlchemy engine مشترك (cached per db key).
-
-    ملاحظة: user_id مبقاش بيعمل pool منفصل لكل مستخدم — كان بيهدر اتصالات
-    (كل مستخدم pool صغير خاص بدل ما الكل يشارك pool واحد متظبّط)، ومتغيّرات
-    الأوديت (@app_user) بتتظبط per-transaction مش per-engine فالمشاركة آمنة.
-    الباراميتر باقٍ للتوافق مع النداءات القديمة بس."""
-    srv = server or DEFAULT_SERVER_NAME
-    db  = database or DEFAULT_DATABASE_NAME
-    key = (srv, db)
+def get_engine(*_ignored, **_ignored_kw):
+    """الـ engine المشترك للقاعدة المُعدّة، أو None لو راصد لسه مش متوصّل بقاعدة.
+    (الباراميترات القديمة server/database/user_id متجاهلة — للتوافق مع النداءات القديمة.)"""
+    c = connection_params()
+    if not c:
+        return None
+    key = (c["host"], c["port"], c["database"], c["user"])
     with _engines_lock:
         if key in _engines:
             return _engines[key]
         try:
-            engine = _build_engine(srv, db)
-            _engines[key] = engine
-            return engine
-        except RuntimeError as e:
-            logger.error("ENGINE CREATION RuntimeError (key=%s): %s", key, e)
-            return None
+            engine = _build_engine(c)
         except Exception as e:
-            logger.error("ENGINE CREATION ERROR (key=%s): %s", key, e)
+            logger.error("ENGINE CREATION ERROR (%s:%s/%s): %s", c["host"], c["port"], c["database"], e)
             return None
-
-
-def dispose_engine(user_id=None, server=None, database=None):
-    """تصريف وإزالة الـ engine المشترك من الـ cache (user_id متجاهَل — بقى pool واحد)."""
-    srv = server or DEFAULT_SERVER_NAME
-    db  = database or DEFAULT_DATABASE_NAME
-    key = (srv, db)
-    with _engines_lock:
-        eng = _engines.pop(key, None)
-    if eng:
-        try:
-            eng.dispose()
-            logger.info("Engine disposed for key: %s", key)
-        except Exception as e:
-            logger.error("Engine dispose error: %s", e)
+        _engines[key] = engine
+        return engine
 
 
 def dispose_all_engines():
-    """تصريف جميع الـ engines — يُستدعى عند إغلاق التطبيق."""
+    """تصريف كل الـ engines (عند إغلاق البرنامج أو بعد تغيير إعدادات الاتصال)."""
     with _engines_lock:
-        engines_copy = list(_engines.items())
+        engines_copy = list(_engines.values())
         _engines.clear()
-    for key, eng in engines_copy:
+    for eng in engines_copy:
         try:
             eng.dispose()
         except Exception as e:
-            logger.error("dispose_all_engines error (key=%s): %s", key, e)
-    logger.info("All DB engines disposed.")
+            logger.error("dispose_all_engines error: %s", e)
+
+
+def check_connection() -> None:
+    """يتأكد إن القاعدة المُعدّة بترد فعلاً (اتصال جديد، من غير الـ pool). يرفع الخطأ الحقيقي."""
+    c = connection_params()
+    if not c:
+        raise RuntimeError("راصد لسه مش متوصّل بقاعدة بيانات")
+    test_connection(c["host"], c["database"], c["user"], c["password"], c["port"])
 
 
 def test_connection(server: str, database: str,
@@ -329,48 +264,6 @@ def _coerce_value(col_name: str, val):
 # ══════════════════════════════════════════════════════════════
 # Read operations
 # ══════════════════════════════════════════════════════════════
-def get_db_connection(query: str, params=None, user_id=None) -> pd.DataFrame:
-    """
-    تنفيذ استعلام SELECT وإرجاع DataFrame.
-    عند الفشل: يُسجَّل الخطأ في app.log ويُرجَع DataFrame فارغ.
-    """
-    engine = get_engine(user_id=user_id)
-    if engine is None:
-        logger.error("get_db_connection: no engine available.")
-        return pd.DataFrame()
-    try:
-        with engine.connect() as conn:
-            return pd.read_sql(text(query), conn, params=params)
-    except OperationalError as e:
-        logger.error("get_db_connection OperationalError: %s", e)
-        return pd.DataFrame()
-    except Exception as e:
-        logger.error("get_db_connection Error: %s", e)
-        return pd.DataFrame()
-
-
-def verify_user(Username: str, plain_password: str) -> bool:
-    engine = get_engine()
-    if engine is None:
-        logger.error("verify_user: no engine.")
-        return False
-    try:
-        with engine.connect() as conn:
-            row = conn.execute(
-                text("SELECT Password_Hash FROM app_users WHERE Username = :username"),
-                {"username": Username},
-            ).fetchone()
-        if row is None:
-            return False
-        stored = row[0]
-        if isinstance(stored, str):
-            stored = stored.encode("utf-8")
-        return bcrypt.checkpw(plain_password.encode("utf-8"), stored)
-    except Exception as e:
-        logger.error("verify_user error: %s", e)
-        return False
-
-
 def get_table_columns(table_name: str) -> set:
     """أعمدة الجدول — عن طريق SQLAlchemy Inspector."""
     engine = get_engine()
@@ -550,52 +443,6 @@ def _clean_numeric_columns(df, cols, numeric_cols, bool_cols=None):
             df[col] = pd.to_numeric(s, errors="coerce")
         except Exception as e:
             logger.warning("clean numeric col %s failed: %s", col, e)
-
-
-def _split_site_location(df, table_name, log=None):
-    """لو الجدول فيه Site_Location + Latitude + Longitude: يقسّم النص «خط عرض, خط طول»
-    على العمودين الرقميين لما القيمة رقمين صالحين (مش 0,0). النص يفضل زي ما هو.
-    بيملأ Latitude/Longitude بس لو فاضيين (مبيدوسش على قيم موجودة)."""
-    db_cols = {c.lower() for c in get_table_columns(table_name)}
-    if not {"site_location", "latitude", "longitude"}.issubset(db_cols):
-        return
-    # نلاقي اسم عمود Site_Location في الملف (case-insensitive)
-    src = next((c for c in df.columns if str(c).lower() == "site_location"), None)
-    if src is None:
-        return
-    lat_name = next((c for c in df.columns if str(c).lower() == "latitude"), "Latitude")
-    lng_name = next((c for c in df.columns if str(c).lower() == "longitude"), "Longitude")
-    if lat_name not in df.columns:
-        df[lat_name] = pd.NA
-    if lng_name not in df.columns:
-        df[lng_name] = pd.NA
-
-    def parse(v):
-        if v is None or (isinstance(v, float) and pd.isna(v)):
-            return (None, None)
-        parts = str(v).replace("،", ",").split(",")
-        if len(parts) != 2:
-            return (None, None)
-        try:
-            la = float(parts[0].strip()); lo = float(parts[1].strip())
-        except (ValueError, TypeError):
-            return (None, None)
-        if la == 0 and lo == 0:
-            return (None, None)   # 0,0 اعتبرناها غير صالحة
-        return (la, lo)
-
-    filled = 0
-    for idx in df.index:
-        la, lo = parse(df.at[idx, src])
-        if la is None:
-            continue
-        if pd.isna(df.at[idx, lat_name]):
-            df.at[idx, lat_name] = la
-        if pd.isna(df.at[idx, lng_name]):
-            df.at[idx, lng_name] = lo
-        filled += 1
-    if filled and log:
-        log(f"🧭 اتقسم Site_Location لـ Latitude/Longitude في {filled} صف")
 
 
 def _clean_and_track(df, cols, numeric_cols, date_cols, log=None, bool_cols=None):
@@ -787,36 +634,14 @@ def export_table_to_dataframe(table_name: str) -> pd.DataFrame:
     return pd.read_sql(f"SELECT * FROM {_quote(engine, table_name)}", engine)
 
 
-def get_available_tables_for_user(appuser, user_id) -> list:
-    if appuser is None or user_id is None:
-        return ["Select table"]
-    try:
-        row = appuser[appuser["user_id"] == user_id]
-        if row.empty:
-            return ["Select table"]
-        permissions = str(row.iloc[0]["permissions"]).strip()
-        if not permissions or permissions.lower() in ("nan", "none", ""):
-            return ["Select table"]
-        tables = [t.strip() for t in permissions.split(",") if t.strip()]
-        try:
-            existing = set(get_all_tables())
-            valid = [t for t in tables if t in existing]
-            return valid if valid else ["No tables found"]
-        except Exception as e:
-            logger.error("get_available_tables_for_user error: %s", e)
-            return tables if tables else ["No tables found"]
-    except Exception:
-        return ["Select table"]
-
-
 # ══════════════════════════════════════════════════════════════
-# Activity log — بيتكتب في audit_log الموحّد كصف source='app'
+# Activity log — بيتكتب في rasid_audit_log الموحّد كصف source='app'
 # ══════════════════════════════════════════════════════════════
 def log_activity(user_id, username: str, table_name: str, operation: str,
                  rows_affected: int, status: str, error_msg: str = None,
                  ip=None, batch_id=None):
     """
-    يسجّل ملخّص كل عملية (Insert/Update/Delete) في audit_log كصف source='app'.
+    يسجّل ملخّص كل عملية (Insert/Update/Delete) في rasid_audit_log كصف source='app'.
     ده بيكمّل صفوف الـ trigger (source='trigger') — وأهم فايدة إنه بيسجّل العمليات
     الفاشلة كمان (اللي الـ trigger مبيمسكهاش لأنه بيشتغل بس على التعديلات اللي نجحت).
     batch_id بيربط الملخّص ده بصفوف تفاصيله من الـ triggers.
@@ -827,7 +652,7 @@ def log_activity(user_id, username: str, table_name: str, operation: str,
     try:
         with engine.begin() as conn:
             conn.execute(text(
-                "INSERT INTO audit_log "
+                f"INSERT INTO {AUDIT_TABLE} "
                 "(source, batch_id, table_name, operation, rows_affected, status, error_msg, "
                 " user_id, changed_by, ip_address, changed_at) "
                 "VALUES ('app', :batch_id, :table_name, :operation, :rows_affected, :status, "
@@ -882,12 +707,6 @@ def upload_dataframe_to_table(df, table_name: str, created_by=None,
 
     total = len(df)
     _log(f"🚀 بدء الرفع لجدول: [{table_name}] — {total} صف")
-
-    # تقسيم Site_Location «عرض, طول» على Latitude/Longitude (لو الجدول بيدعمهم)
-    try:
-        _split_site_location(df, table_name, log=_log)
-    except Exception as e:
-        _log(f"⚠️ تعذّر تقسيم Site_Location: {e}")
 
     # كشف أعمدة التاريخ من نوع العمود في الـDB (أدق من الاسم) + بالاسم كمان احتياطي
     date_cols = get_date_columns(table_name)
@@ -1063,7 +882,7 @@ def _write_row_audits(conn, table_name, operation, records, batch_id, user_id, u
     يخلّي زر التراجع يعرف يعكس العملية حتى لو الجدول مالوش triggers."""
     for rec in records:
         conn.execute(text(
-            "INSERT INTO audit_log (table_name, operation, pk_value, changes, source, batch_id, "
+            f"INSERT INTO {AUDIT_TABLE} (table_name, operation, pk_value, changes, source, batch_id, "
             "rows_affected, status, changed_by, user_id, ip_address, changed_at) "
             "VALUES (:t, :op, :pk, :ch, 'app', :b, 1, 'success', :by, :uid, :ip, NOW())"
         ), {"t": table_name, "op": operation,
@@ -1125,7 +944,7 @@ def soft_delete_from_dataframe(df, table_name: str, updated_by=None,
     total  = len(df)
     deleted = not_found = failed = 0
 
-    # updated_by/updated_at اختياريين — بعض الجداول (زي client_invoice) مفيهاش
+    # updated_by/updated_at اختياريين — جداول كتير مفيهاش
     _dcols = get_table_columns(table_name)
     _sets = ["is_deleted = 1"]
     if "updated_by" in _dcols:
@@ -1243,7 +1062,7 @@ def update_dataframe_to_table(df, table_name: str, updated_by=None,
 
     pk_col     = next(c for c in df.columns if c.lower() == pk_lower)
     set_clause = ", ".join(f"{_quote(engine, c)} = :p{i}" for i, c in enumerate(updatable))
-    # updated_by/updated_at اختياريين — بعض الجداول (زي client_invoice) مفيهاش
+    # updated_by/updated_at اختياريين — جداول كتير مفيهاش
     _dcols = get_table_columns(table_name)
     if "updated_at" in _dcols:
         set_clause += f", {_quote(engine, 'updated_at')} = :updated_at_val"

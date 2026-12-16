@@ -7,7 +7,7 @@ from flask import Blueprint, request, jsonify, session
 
 import config
 import core
-from core import _db, _DB_READY, limiter, logger, TEST_USER, WORKSPACE_ITEMS, is_logged_in, login_required, _can_see_reconcile
+from core import _db, _DB_READY, limiter, logger, is_logged_in, login_required
 
 bp_auth = Blueprint("auth", __name__)
 
@@ -24,16 +24,9 @@ def login():
     result = config.verify_user(username, password, ip=ip)
     status = result.get("status")
 
-    # لو الداتابيز مش متاحة، نجرّب الحساب التجريبي — بس لو اتفعّل صراحةً (تطوير محلي)
     if status == "no_db":
-        if core._TEST_USER_ENABLED and username == TEST_USER["username"] and password == TEST_USER["password"]:
-            session["username"]    = TEST_USER["username"]
-            session["name"]        = TEST_USER["name"]
-            session["permissions"] = TEST_USER["permissions"]
-            logger.info("LOGIN_TEST_OK user=%s ip=%s", username, ip)
-            return jsonify({"success": True, "message": "تم تسجيل الدخول (وضع تجريبي)", "name": TEST_USER["name"]}), 200
         logger.warning("LOGIN_NO_DB user=%s ip=%s", username, ip)
-        return jsonify({"success": False, "message": "تعذّر الاتصال بقاعدة البيانات (استخدم الحساب التجريبي مؤقتاً)"}), 503
+        return jsonify({"success": False, "message": "تعذّر الاتصال بقاعدة البيانات"}), 503
 
     if status == "ok":
         session.clear()   # امسح أي مفاتيح جلسة قديمة قبل بدء جلسة جديدة (تبديل مستخدم)
@@ -47,7 +40,7 @@ def login():
         session["idle_exempt"]    = bool(result.get("idle_exempt"))
         import time as _t
         session["last_seen"]      = int(_t.time())   # بداية عدّاد الخمول
-        # نطاق «عملياتي» للتراجع: أقصى id في audit_log وقت الدخول — أي عملية بعده = عملياتي
+        # نطاق «عملياتي» للتراجع: أقصى id في rasid_audit_log وقت الدخول — أي عملية بعده = عملياتي
         # في الجلسة دي. بنستخدم id (تصاعدي) بدل الوقت عشان نتجنّب فرق توقيت Python/MySQL.
         # يتصفّر مع كل login جديد (وبالتالي مع Sign Out).
         session["login_audit_id"] = 0
@@ -56,7 +49,7 @@ def login():
             _eng = config.get_engine()
             if _eng is not None:
                 with _eng.connect() as _cx:
-                    session["login_audit_id"] = int(_cx.execute(_text("SELECT COALESCE(MAX(id),0) FROM audit_log")).scalar() or 0)
+                    session["login_audit_id"] = int(_cx.execute(_text("SELECT COALESCE(MAX(id),0) FROM rasid_audit_log")).scalar() or 0)
         except Exception as _e:
             logger.warning("login: could not read login_audit_id: %s", _e)
         # تدوير توكن الـ CSRF بعد الدخول (يمنع تثبيت التوكن قبل المصادقة)
@@ -148,7 +141,7 @@ def change_password():
         if engine is None:
             return jsonify({"success": False, "message": "تعذّر الاتصال بقاعدة البيانات"}), 503
         with engine.begin() as conn:
-            row = conn.execute(text("SELECT Password_Hash FROM app_users WHERE user_id = :id"),
+            row = conn.execute(text("SELECT password_hash FROM rasid_users WHERE user_id = :id"),
                                {"id": uid}).fetchone()
             if not row:
                 return jsonify({"success": False, "message": "المستخدم غير موجود"}), 404
@@ -161,15 +154,15 @@ def change_password():
                 return jsonify({"success": False, "message": "كلمة المرور الحالية غير صحيحة"}), 401
             new_hash = bcrypt.hashpw(new_pw.encode(), bcrypt.gensalt()).decode()
             core.set_audit_actor(conn, session.get("username"), uid, ip)  # تسجيل الفاعل في الأوديت (best-effort)
-            conn.execute(text("UPDATE app_users SET Password_Hash = :pw WHERE user_id = :id"),
+            conn.execute(text("UPDATE rasid_users SET password_hash = :pw WHERE user_id = :id"),
                          {"pw": new_hash, "id": uid})
             # أمان: بعد تغيير الباسورد، ابطّل كل الجلسات التانية (لو حد سارق جلسة يتقفل)
             # عبر رفع session_version + إلغاء جلسات الأجهزة الأخرى. الجلسة الحالية تفضل صالحة.
-            conn.execute(text("UPDATE app_users SET session_version = session_version + 1 WHERE user_id = :id"),
+            conn.execute(text("UPDATE rasid_users SET session_version = session_version + 1 WHERE user_id = :id"),
                          {"id": uid})
-            new_ver = conn.execute(text("SELECT session_version FROM app_users WHERE user_id = :id"),
+            new_ver = conn.execute(text("SELECT session_version FROM rasid_users WHERE user_id = :id"),
                                    {"id": uid}).scalar() or 0
-            conn.execute(text("UPDATE user_sessions SET revoked = 1 WHERE user_id = :uid AND sid <> :sid"),
+            conn.execute(text("UPDATE rasid_sessions SET revoked = 1 WHERE user_id = :uid AND sid <> :sid"),
                          {"uid": uid, "sid": session.get("sid") or ""})
         session["sver"] = int(new_ver)   # نزامن الجلسة الحالية عشان ماتتقفلش
         logger.info("CHANGE_PW_OK user_id=%s ip=%s (other sessions revoked)", uid, ip)
@@ -184,31 +177,21 @@ def change_password():
 def db_status():
     if not _DB_READY:
         return jsonify({"connected": False}), 200
-    # test_connection() بتعمل اتصال خام حقيقي وبترمي الخطأ الحقيقي لو فشل
+    # check_connection() بتعمل اتصال خام حقيقي وبترمي الخطأ الحقيقي لو فشل
     # (get_all_tables() بتبلع الأخطاء وترجع [] فمينفعش نعتمد عليها هنا).
     try:
-        _db.test_connection(
-            _db.DEFAULT_SERVER_NAME, _db.DEFAULT_DATABASE_NAME,
-            username=_db.DEFAULT_USERNAME, password=_db.DEFAULT_PASSWORD,
-            port=_db.DEFAULT_PORT,
-        )
+        _db.check_connection()
         return jsonify({"connected": True}), 200
     except Exception as e:
         logger.warning("db_status: connection check failed: %s", e)
         return jsonify({"connected": False}), 200
 
 
-# بوابات الأيقونات: عنصر عليه "gate" ميظهرش إلا لو المستخدم عدّى شرطها
-_WORKSPACE_GATES = {"reconcile": _can_see_reconcile}
-
-
 @bp_auth.route("/api/workspace")
 @limiter.exempt
 @login_required
 def workspace():
-    items = [it for it in WORKSPACE_ITEMS
-             if not it.get("gate") or (it["gate"] in _WORKSPACE_GATES and _WORKSPACE_GATES[it["gate"]]())]
-    return jsonify({"items": items}), 200
+    return jsonify({"items": core.workspace_items()}), 200
 
 
 @bp_auth.route("/api/logout", methods=["POST"])

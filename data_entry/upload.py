@@ -2,7 +2,8 @@
 import io, json, os, tempfile, uuid
 from flask import request, jsonify, session, g, send_file
 from sqlalchemy import text
-import core, reports
+import core
+import lookups
 from core import (_db, limiter, logger, _ce_error,
     login_required, db_required, require_table_action, _filter_allowed_tables)
 from . import bp_data
@@ -55,17 +56,14 @@ def upload_excel():
 def get_tables():
     # نتأكد من الاتصال الحقيقي الأول (get_all_tables() لوحدها بتبلع الأخطاء وترجع [])
     try:
-        _db.test_connection(
-            _db.DEFAULT_SERVER_NAME, _db.DEFAULT_DATABASE_NAME,
-            username=_db.DEFAULT_USERNAME, password=_db.DEFAULT_PASSWORD,
-            port=_db.DEFAULT_PORT,
-        )
+        _db.check_connection()
     except Exception as e:
         return jsonify({"success": False, "tables": [], "message": str(e)}), 200
     try:
         all_tables = _db.get_all_tables()
         # القوايم المرجعية الصغيرة بتتشال من قوايم اختيار الجداول — بتتدار من شاشة «القوائم المرجعية»
-        tables = [t for t in _filter_allowed_tables(all_tables) if t not in core.REFERENCE_TABLES]
+        refs = set(lookups.reference_tables())
+        tables = [t for t in _filter_allowed_tables(all_tables) if t not in refs]
         return jsonify({"success": True, "tables": tables}), 200
     except Exception as e:
         return jsonify({"success": False, "tables": [], "message": str(e)}), 200
@@ -179,7 +177,7 @@ def api_sheet_data():
         rec = {"__i": int(idx)}
         for c in cols:
             val = row[c]
-            rec[c] = None if core.pd.isna(val) else reports._json_safe(val)
+            rec[c] = None if core.pd.isna(val) else core.json_safe(val)
         rows.append(rec)
 
     return jsonify({
@@ -216,7 +214,7 @@ def api_sheet_save():
                 continue
             old = df.at[i, col]
             new = e.get("value")
-            old_safe = None if core.pd.isna(old) else reports._json_safe(old)
+            old_safe = None if core.pd.isna(old) else core.json_safe(old)
             if str(old_safe) == str(new):
                 continue  # مفيش تغيير فعلي
             df.at[i, col] = new

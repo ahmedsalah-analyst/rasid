@@ -1,9 +1,9 @@
 """
-audit_setup.py — يولّد ويركّب triggers الأوديت على كل جداول الشغل + app_users.
+audit_setup.py — يولّد ويركّب triggers الأوديت على جداول الشغل (تكتب في rasid_audit_log).
 
 الفكرة: MySQL مبيقدرش يعمل trigger عام يمشي على أعمدة أي جدول ديناميكياً، فبنقرأ
 أعمدة كل جدول من INFORMATION_SCHEMA ونولّد له 3 triggers (AFTER INSERT/UPDATE/DELETE)
-بتكتب في جدول audit_log المركزي. أي تعديل من أي مصدر (التطبيق أو مباشرة على القاعدة)
+بتكتب في جدول rasid_audit_log المركزي. أي تعديل من أي مصدر (التطبيق أو مباشرة على القاعدة)
 بيتسجّل.
 
 الاستخدام:
@@ -26,9 +26,13 @@ try:
 except Exception:
     pass
 
-# جداول مستبعدة من الأوديت: جدول الأوديت نفسه (يمنع recursion/انتفاخ)، جدول تتبّع
-# الـ migrations، وجدول ملخّص العمليات (append-only مالوش لازمة يتأودت)
-EXCLUDE_TABLES = {"audit_log", "schema_migrations"}
+# جداول مستبعدة من الأوديت: كل جداول راصد نفسه (rasid_*) وجداول النظام من النسخة القديمة (قبل راصد)
+_LEGACY_SYSTEM_TABLES = {"app_users", "audit_log", "schema_migrations", "user_sessions"}
+
+
+def _excluded(table: str) -> bool:
+    t = table.lower()
+    return t.startswith("rasid_") or t in _LEGACY_SYSTEM_TABLES
 
 # أعمدة مستبعدة من الأوديت في كل الجداول (بالحروف الصغيرة):
 #   password_hash: أمان — مش عايزين الهاش يتخزّن في جدول ممكن يتقري على نطاق أوسع
@@ -59,7 +63,7 @@ def _target_tables(conn):
         "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES "
         "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'"
     ).fetchall()
-    return sorted(r[0] for r in rows if r[0] not in EXCLUDE_TABLES)
+    return sorted(r[0] for r in rows if not _excluded(r[0]))
 
 
 def _columns(conn, table):
@@ -129,7 +133,7 @@ def _triggers_for(table, cols, pk_cols):
     ins_name = f"audit_{table}_ins"
     ins = (
         f"CREATE TRIGGER {_q(ins_name)} AFTER INSERT ON {_q(table)} FOR EACH ROW\n"
-        f"INSERT INTO audit_log {COLS}\n"
+        f"INSERT INTO rasid_audit_log {COLS}\n"
         f"VALUES ('trigger', @app_batch, {t_lit}, 'INSERT', {pk_new}, {_json_full('NEW', cols, 'new')}, "
         f"@app_user_id, {_CHANGED_BY}, @app_ip, NOW());"
     )
@@ -137,7 +141,7 @@ def _triggers_for(table, cols, pk_cols):
     del_name = f"audit_{table}_del"
     dele = (
         f"CREATE TRIGGER {_q(del_name)} AFTER DELETE ON {_q(table)} FOR EACH ROW\n"
-        f"INSERT INTO audit_log {COLS}\n"
+        f"INSERT INTO rasid_audit_log {COLS}\n"
         f"VALUES ('trigger', @app_batch, {t_lit}, 'DELETE', {pk_old}, {_json_full('OLD', cols, 'old')}, "
         f"@app_user_id, {_CHANGED_BY}, @app_ip, NOW());"
     )
@@ -157,7 +161,7 @@ def _triggers_for(table, cols, pk_cols):
         )
     lines.append("  IF JSON_LENGTH(v_changes) > 0 THEN")
     lines.append(
-        f"    INSERT INTO audit_log {COLS} "
+        f"    INSERT INTO rasid_audit_log {COLS} "
         f"VALUES ('trigger', @app_batch, {t_lit}, 'UPDATE', {pk_new}, v_changes, "
         f"@app_user_id, {_CHANGED_BY}, @app_ip, NOW());"
     )
@@ -207,7 +211,7 @@ def cmd_status():
         print("triggers الأوديت المركّبة:")
         for table, cnt in rows:
             print(f"  {table}: {cnt}/3")
-        total_rows = conn.exec_driver_sql("SELECT COUNT(*) FROM audit_log").scalar()
+        total_rows = conn.exec_driver_sql("SELECT COUNT(*) FROM rasid_audit_log").scalar()
         print(f"\nإجمالي الجداول المراقَبة: {len(rows)} | سجلات الأوديت الحالية: {total_rows}")
 
 
@@ -228,7 +232,7 @@ def cmd_prune(days):
     engine = _engine()
     with engine.begin() as conn:
         r = conn.exec_driver_sql(
-            "DELETE FROM audit_log WHERE changed_at < (NOW() - INTERVAL %s DAY)", (days,)
+            "DELETE FROM rasid_audit_log WHERE changed_at < (NOW() - INTERVAL %s DAY)", (days,)
         )
         print(f"✅ اتمسح {r.rowcount} سجل أقدم من {days} يوم.")
 

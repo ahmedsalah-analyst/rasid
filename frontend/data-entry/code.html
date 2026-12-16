@@ -2,7 +2,7 @@
 {% block head %}
     <title>{brand} | Data Manager</title>
     {{ js("csrf", "brand") }}
-    <link rel="icon" type="image/png" href="/img/logo.PNG" />
+    <link rel="icon" type="image/png" href="/img/icon-192.png" />
 
     {{ css("/vendor/fonts/tajawal.css", "/vendor/fonts/material-symbols.css", "/vendor/fontawesome/all.min.css", "tokens", "code.css") }}
     {{ js("theme", "session", "pz-format") }}
@@ -158,11 +158,11 @@
 
                 <!-- كارت: إدارة القوائم المرجعية (lookup) — مخفي لغير admin/editor حتى refInit -->
                 <div class="ce-card" id="ce-refcard" style="display:none">
-                    <button class="ce-card-head" type="button" title="إدارة القوائم المرجعية الصغيرة (الوحدة، نوع اليومية…)">
+                    <button class="ce-card-head" type="button" title="إدارة القوائم المرجعية الصغيرة (الوحدات، العملات، الحالات…)">
                         <span class="material-symbols-outlined ce-card-ico">list_alt</span>
                         <span class="ce-card-tt">
                             <span class="ce-card-title" data-i18n="secReference">القوائم المرجعية</span>
-                            <span class="ce-card-sub" data-i18n="subReference">الوحدة · نوع اليومية · العملة…</span>
+                            <span class="ce-card-sub" data-i18n="subReference">الوحدات · العملات · الحالات…</span>
                         </span>
                         <span class="material-symbols-outlined ce-card-chev">expand_more</span>
                     </button>

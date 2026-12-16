@@ -94,11 +94,6 @@ function buildGrid(items) {
 }
 
 // ── مؤشرات + آخر نشاط (أدمن فقط) — أيقونتان أعلى شمال الكارت + popover ──
-function hsMoney(v) {
-    const n = Number(v) || 0;
-    if (Math.abs(n) >= 1e6) return (n / 1e6).toLocaleString(S.lang === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 1 }) + t("hsMillion");
-    return n.toLocaleString(S.lang === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 0 });
-}
 export async function loadHomeStats() {
     const corner = $("ws-corner"); if (!corner) return;
     let d;
@@ -113,12 +108,10 @@ export async function loadHomeStats() {
     const kpi = (icon, lbl, val, cls) => `<div class="hs-kpi ${cls || ""}">
         <div class="hs-ic">${icon}</div><div><div class="hs-val">${val}</div><div class="hs-lbl">${lbl}</div></div></div>`;
     const kpis = [
-        kpi("🏗️", t("hsProjects"), s.projects.toLocaleString()),
-        kpi("⚙️", t("hsActive"), s.active.toLocaleString(), "ok"),
-        kpi("💰", t("hsContract"), hsMoney(s.contract), "accent"),
-        kpi("🧾", t("hsUnderReview"), hsMoney(s.underReview), "accent"),
-        kpi("👤", t("hsCustomers"), s.customers.toLocaleString()),
-        kpi("👷", t("hsSubs"), s.subs.toLocaleString()),
+        kpi("👤", t("hsUsers"), Number(s.users).toLocaleString()),
+        kpi("🗂️", t("hsTables"), Number(s.tables).toLocaleString()),
+        kpi("✍️", t("hsOps7"), Number(s.ops7).toLocaleString(), "ok"),
+        kpi("⚠️", t("hsFailed7"), Number(s.failed7).toLocaleString(), s.failed7 ? "accent" : ""),
     ].join("");
     $("ws-stats-pop").innerHTML = `<div class="pop-title">📊 ${t("hsStats")}</div><div class="hs-kpis">${kpis}</div>`;
     const opAr = { INSERT: t("hsIns"), UPDATE: t("hsUpd"), DELETE: t("hsDel"), EDIT: t("hsEdit") };

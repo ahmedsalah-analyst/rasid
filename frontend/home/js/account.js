@@ -276,12 +276,11 @@ async function loadAbout() {
         const d = await (await fetch("/api/about")).json();
         const kv = (k, v) => `<div class="acct-kv"><span>${k}</span><span>${_esc(v || "—")}</span></div>`;
         $("acct-body").innerHTML =
-            kv(AR() ? "النظام" : "System", window.PZ_APP_NAME || "P.Zone Cost Control") +
+            kv(AR() ? "النظام" : "System", window.PZ_APP_NAME || "راصد") +
             kv(AR() ? "الإصدار" : "Version", "v" + d.version) +
             kv(AR() ? "تاريخ البناء" : "Build date", d.build_date) +
             kv(AR() ? "وقت الخادم" : "Server time", d.server_time) +
-            kv(AR() ? "مهلة الخمول" : "Idle timeout", (AR() ? d.idle_minutes + " دقيقة" : d.idle_minutes + " min")) +
-            `<div class="acct-kv"><span>${AR() ? "التحديثات" : "Updates"}</span><span style="color:#34d399">${AR() ? "أحدث إصدار ✓" : "Up to date ✓"}</span></div>`;
+            kv(AR() ? "مهلة الخمول" : "Idle timeout", (AR() ? d.idle_minutes + " دقيقة" : d.idle_minutes + " min"));
     } catch (_) { $("acct-body").innerHTML = `<div class="acct-empty">${AR() ? "خطأ في الاتصال" : "Connection error"}</div>`; }
 }
 $("um-about").addEventListener("click", loadAbout);
@@ -303,9 +302,15 @@ $("um-shortcuts").addEventListener("click", () => {
 // ── الدعم الفني (mailto جاهز) ──
 $("um-support").addEventListener("click", async e => {
     e.preventDefault(); _hideMenu();
-    let email = "it@pzone.local", ver = "1.0.0";
-    try { const d = await (await fetch("/api/about")).json(); email = d.support_email || email; ver = d.version || ver; } catch (_) { /* تجاهل */ }
-    const subj = encodeURIComponent(`مشكلة في نظام Cost Control — ${$("um-name").textContent || ""}`);
+    let email = "", ver = "1.0.0";
+    try { const d = await (await fetch("/api/about")).json(); email = d.support_email || ""; ver = d.version || ver; } catch (_) { /* تجاهل */ }
+    if (!email) {
+        openAcct(AR() ? "الدعم الفني" : "Support", `<div class="acct-empty">${AR()
+            ? "الأدمن لسه ما حددش إيميل للدعم الفني. كلّم مسؤول النظام في شركتك."
+            : "No support email has been set yet. Please contact your system administrator."}</div>`);
+        return;
+    }
+    const subj = encodeURIComponent(`مشكلة في ${window.PZ_APP_NAME || "راصد"} — ${$("um-name").textContent || ""}`);
     const body = encodeURIComponent(`الصفحة: ${location.href}\nالإصدار: v${ver}\n\nوصف المشكلة:\n`);
     window.location.href = `mailto:${email}?subject=${subj}&body=${body}`;
 });

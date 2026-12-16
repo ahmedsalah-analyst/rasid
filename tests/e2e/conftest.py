@@ -19,7 +19,7 @@ WEB_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file
 TEST_DB = "rasid_e2e"   # لازم يبدأ بـ rasid_ (صلاحيات يوزر الاختبار)
 ADMIN_PANEL_PW = "e2eAdminPanel123"   # باسورد لوحة الأدمن في بيئة الاختبار
 # جداول ننسخ هيكلها للـ test db (بدون بيانات) — كفاية للدخول وعرض الواجهات
-_COPY_TABLES = ["app_users", "audit_log", "schema_migrations", "data", "المشاريع", "dimdate", "التحليل النهائي"]
+_COPY_TABLES = ["units", "categories", "products", "calendar"]   # من tests/fixtures/demo_schema.sql
 
 
 def _free_port():
@@ -56,7 +56,7 @@ def live_server():
     import config
     engine = config.get_engine()
     if engine is None:
-        pytest.skip("مفيش اتصال بقاعدة البيانات (متغيرات PZ_DB_* ناقصة؟)")
+        pytest.skip("مفيش اتصال بقاعدة البيانات (متغيرات RASID_DB_* ناقصة؟)")
 
     src_db = config.DEFAULT_DATABASE_NAME
     import bcrypt
@@ -73,7 +73,9 @@ def live_server():
             except Exception:
                 pass  # جدول مش موجود في الأصل — نتخطاه
         c.exec_driver_sql(
-            f"INSERT INTO `{TEST_DB}`.app_users (Username, Name, Password_Hash, permissions, allowed_tables) "
+            f"CREATE TABLE `{TEST_DB}`.rasid_users LIKE `{src_db}`.rasid_users")
+        c.exec_driver_sql(
+            f"INSERT INTO `{TEST_DB}`.rasid_users (username, name, password_hash, role, allowed_tables) "
             "VALUES ('e2e_admin', 'E2E Admin', %s, 'admin', '')", (pw_hash,)
         )
         # جدول رفع بسيط للاختبار الحقيقي (رفع→فحص→إدخال) + trigger يكتب audit_log بنفس نمط prod
@@ -90,7 +92,7 @@ def live_server():
         with engine.begin() as c:
             c.exec_driver_sql(
                 f"CREATE TRIGGER `{TEST_DB}`.`_e2e_upload_ins` AFTER INSERT ON `{TEST_DB}`.`_e2e_upload` "
-                "FOR EACH ROW INSERT INTO audit_log "
+                "FOR EACH ROW INSERT INTO rasid_audit_log "
                 "(source, batch_id, table_name, operation, pk_value, changes, user_id, changed_by, ip_address, changed_at) "
                 "VALUES ('trigger', @app_batch, '_e2e_upload', 'INSERT', CAST(NEW.`code` AS CHAR), "
                 "JSON_OBJECT('code', JSON_OBJECT('old', NULL, 'new', NEW.`code`), "
@@ -126,7 +128,7 @@ def live_server():
     # 2) تشغيل التطبيق على القاعدة الاختبارية في process منفصل
     port = _free_port()
     env = dict(os.environ)
-    env["PZ_DB_DATABASE"] = TEST_DB
+    env["RASID_DB_NAME"] = TEST_DB
     env["PORT"] = str(port)
     env["FLASK_HTTPS"] = "0"          # عشان الكوكي تشتغل على http في الاختبار
     env["RATELIMIT_STORAGE_URI"] = "memory://"

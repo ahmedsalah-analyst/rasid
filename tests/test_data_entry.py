@@ -114,7 +114,7 @@ def test_insert_rejects_invalid_table_name(auth_client, mocker):
         side_effect=app_module._db.InvalidTableError("Invalid table."),
     )
     res = auth_client.post("/api/insert", json={
-        "table": "Projects]; DROP TABLE app_users; --",
+        "table": "Projects]; DROP TABLE rasid_users; --",
         "sheet": "Sheet1",
     })
     assert res.status_code == 400
@@ -195,50 +195,50 @@ def test_delete_success(auth_client, mocker):
 # ── إنفاذ الصلاحيات الجديد: viewer/editor/admin + قايمة الجداول المسموحة ──
 def test_viewer_cannot_insert(viewer_client, mocker):
     mocker.patch.object(core, "_load_sheet", return_value=(pd.DataFrame({"a": [1]}), None))
-    res = viewer_client.post("/api/insert", json={"table": "data", "sheet": "Sheet1"})
+    res = viewer_client.post("/api/insert", json={"table": "products", "sheet": "Sheet1"})
     assert res.status_code == 403
 
 
 def test_editor_can_insert_allowed_table(editor_client, mocker):
     # لازم نموك get_all_tables عشان _table_permitted متعتمدش على اتصال داتابيز حقيقي
-    mocker.patch.object(app_module._db, "get_all_tables", return_value=["data", "المشاريع", "dimdate"])
+    mocker.patch.object(app_module._db, "get_all_tables", return_value=["products", "المنتجات", "calendar"])
     mocker.patch.object(core, "_load_sheet", return_value=(pd.DataFrame({"a": [1]}), None))
     mocker.patch.object(app_module._db, "upload_dataframe_to_table", return_value={
         "success": True, "message": "ok", "total": 1, "inserted": 1, "skipped": 0, "failed": 0,
     })
-    res = editor_client.post("/api/insert", json={"table": "data", "sheet": "Sheet1"})
+    res = editor_client.post("/api/insert", json={"table": "products", "sheet": "Sheet1"})
     assert res.status_code == 200
 
 
 def test_editor_cannot_delete(editor_client, mocker):
     mocker.patch.object(core, "_load_sheet", return_value=(pd.DataFrame({"a": [1]}), None))
-    res = editor_client.post("/api/delete", json={"table": "data", "sheet": "Sheet1"})
+    res = editor_client.post("/api/delete", json={"table": "products", "sheet": "Sheet1"})
     assert res.status_code == 403
 
 
 def test_editor_cannot_touch_table_outside_whitelist(editor_client, mocker):
     mocker.patch.object(core, "_load_sheet", return_value=(pd.DataFrame({"a": [1]}), None))
-    res = editor_client.post("/api/insert", json={"table": "dimdate", "sheet": "Sheet1"})
+    res = editor_client.post("/api/insert", json={"table": "calendar", "sheet": "Sheet1"})
     assert res.status_code == 403
 
 
 def test_system_tables_never_permitted_even_for_admin(auth_client, mocker):
     mocker.patch.object(core, "_load_sheet", return_value=(pd.DataFrame({"a": [1]}), None))
-    res = auth_client.post("/api/insert", json={"table": "app_users", "sheet": "Sheet1"})
+    res = auth_client.post("/api/insert", json={"table": "rasid_users", "sheet": "Sheet1"})
     assert res.status_code == 403
 
 
 def test_tables_list_excludes_system_tables(auth_client, mocker):
     mocker.patch.object(app_module._db, "test_connection", return_value=None)
-    mocker.patch.object(app_module._db, "get_all_tables", return_value=["app_users", "audit_log", "data"])
+    mocker.patch.object(app_module._db, "get_all_tables", return_value=["rasid_users", "rasid_audit_log", "app_users", "products"])
     res = auth_client.get("/api/tables")
     assert res.status_code == 200
-    assert res.get_json()["tables"] == ["data"]
+    assert res.get_json()["tables"] == ["products"]
 
 
 def test_viewer_tables_list_filtered_to_allowed(viewer_client, mocker):
     mocker.patch.object(app_module._db, "test_connection", return_value=None)
-    mocker.patch.object(app_module._db, "get_all_tables", return_value=["data", "المشاريع", "dimdate"])
+    mocker.patch.object(app_module._db, "get_all_tables", return_value=["products", "المنتجات", "calendar"])
     res = viewer_client.get("/api/tables")
     assert res.status_code == 200
-    assert sorted(res.get_json()["tables"]) == ["data", "المشاريع"]
+    assert sorted(res.get_json()["tables"]) == ["products", "المنتجات"]

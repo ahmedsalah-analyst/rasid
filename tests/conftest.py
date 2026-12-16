@@ -2,8 +2,9 @@
 Test isolation: every test run gets its own throwaway database server.
 
 Before the app is imported we start MySQL (or MariaDB) from tests/_dbserver.py on a free
-port of 127.0.0.1 with a fresh data directory, load the fixture schema, and point every
-PZ_DB_* variable at it. The server and its data are deleted when the run ends.
+port of 127.0.0.1 with a fresh data directory, load a small made-up company schema
+(tests/fixtures/demo_schema.sql), and point every RASID_DB_* variable at it. Importing the
+app then creates Rasid's own tables (rasid_*) through migrate.py, exactly like a fresh install. The server and its data are deleted when the run ends.
 
 On top of that, a network guard refuses any socket connection or name lookup that is not
 for this machine, so no test can reach a company server even by mistake.
@@ -84,25 +85,24 @@ with _root.cursor() as _cur:
     # the app user owns every rasid_* database (e2e creates its own) and nothing else
     _cur.execute(f"GRANT ALL PRIVILEGES ON `rasid\\_%`.* TO '{APP_USER}'@'%'")
     _cur.execute(f"USE `{TEST_DB}`")
-run_sql_file(_root, _TESTS_DIR / "fixtures" / "system_schema.sql")
-run_sql_file(_root, _TESTS_DIR / "fixtures" / "legacy_pzone.sql")
+run_sql_file(_root, _TESTS_DIR / "fixtures" / "demo_schema.sql")
 _root.close()
 
+_DATA_DIR = tempfile.mkdtemp(prefix="rasid_test_data_")   # secret key, logs, config: never the repo
 os.environ.update({
-    "PZ_DB_SERVER": "127.0.0.1",
-    "PZ_DB_PORT": str(SERVER.port),
-    "PZ_DB_DATABASE": TEST_DB,
-    "PZ_DB_USERNAME": APP_USER,
-    "PZ_DB_PASSWORD": APP_PASSWORD,
+    "RASID_DATA_DIR": _DATA_DIR,
+    "RASID_DB_HOST": "127.0.0.1",
+    "RASID_DB_PORT": str(SERVER.port),
+    "RASID_DB_NAME": TEST_DB,
+    "RASID_DB_USER": APP_USER,
+    "RASID_DB_PASSWORD": APP_PASSWORD,
     "FLASK_HTTPS": "0",
     "FLASK_SECRET_KEY": "rasid-test-secret",          # never write .secret_key into the repo
     "ADMIN_PANEL_PASSWORD": "pz-unit-test-admin-pw",  # never write the admin hash file
     "RATELIMIT_STORAGE_URI": "memory://",
 })
-_CACHE_DIR = tempfile.mkdtemp(prefix="rasid_test_cache_")
-os.environ["PZ_CACHE_DIR"] = _CACHE_DIR   # report cache of the legacy dashboard; removed at the end
 
-import app as app_module   # noqa: E402  (must come after the PZ_DB_* variables above)
+import app as app_module   # noqa: E402  (must come after the RASID_DB_* variables above)
 
 
 def pytest_report_header(config):
@@ -115,7 +115,7 @@ def pytest_sessionfinish(session, exitstatus):
     except Exception:
         pass
     SERVER.stop()
-    shutil.rmtree(_CACHE_DIR, ignore_errors=True)
+    shutil.rmtree(_DATA_DIR, ignore_errors=True)
 
 
 @pytest.fixture(scope="session")
@@ -164,7 +164,7 @@ def viewer_client(client):
         sess["user_id"] = 2
         sess["name"] = "Test Viewer"
         sess["permissions"] = "viewer"
-        sess["allowed_tables"] = "data, المشاريع"
+        sess["allowed_tables"] = "products, المنتجات"
     return client
 
 
@@ -175,5 +175,5 @@ def editor_client(client):
         sess["user_id"] = 3
         sess["name"] = "Test Editor"
         sess["permissions"] = "editor"
-        sess["allowed_tables"] = "data, المشاريع"
+        sess["allowed_tables"] = "products, المنتجات"
     return client

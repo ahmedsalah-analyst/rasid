@@ -1,17 +1,16 @@
 {
   "name": "{app_name}",
   "short_name": "{brand}",
-  "description": "نظام التحكم في تكاليف مشاريع {brand}",
+  "description": "{brand} — إدارة بيانات الشركة وتقاريرها",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
   "background_color": "{pwa_bg}",
   "theme_color": "{pwa_theme}",
   "lang": "ar",
   "dir": "rtl",
   "icons": [
-    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

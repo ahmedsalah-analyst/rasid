@@ -2,7 +2,7 @@
 import io, json, os, tempfile, uuid
 from flask import request, jsonify, session, g, send_file
 from sqlalchemy import text
-import core, reports
+import core
 from core import (_db, limiter, logger, _ce_error,
     login_required, db_required, require_table_action, _filter_allowed_tables)
 from . import bp_data

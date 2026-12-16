@@ -1,64 +1,56 @@
-# P-Zone Cost Control
+# راصد (Rasid)
 
-تطبيق ويب Flask + MySQL لإدارة تكاليف مشاريع المقاولات.
-فرونت-إند HTML/CSS/JS عادي (بدون framework) — شِل رئيسي + iframes.
+برنامج عام لإدارة بيانات الشركة (MySQL 8 / MariaDB 10.6+) وروابط تقاريرها.
+Flask + waitress، وفرونت-إند HTML/CSS/JS عادي (شِل رئيسي + iframes)، وPWA.
+كل تثبيت = شركة واحدة. الترخيص GPLv3.
 
-> **المرجع الكامل: `docs/DELIL.md`** — فيه كل التفاصيل (الجداول، الصلاحيات،
-> الـ endpoints، الأمان، التشغيل). الملف ده ملخّص للبداية بس.
-> تصميم الواجهة: `docs/DESIGN.md`. مخطط الداتابيز: `docs/pzone_schema_v2_fixed.dbml`.
+> `docs/DELIL.md` و`docs/DESIGN.md` لسه بيوصفوا النسخة القديمة (P-Zone) — هيتكتبوا من جديد في R6.
+> المرجع الحالي هو الكود + الملف ده + `tests/README.md`.
 
 ## الأوامر
 
 | المهمة | الأمر |
 |--------|-------|
-| تطوير محلي (auto-reload) | `python app.py` — بورت 5000 |
-| إنتاج | `python serve.py` — waitress، بورت 5000 |
-| إعادة تشغيل بعد تعديل | `restart.bat` — بيشغّل الاختبارات الأول، ولو فشلت بيسيب السيرفر القديم شغّال |
-| الاختبارات | `python -m pytest tests -q` |
-| حالة الـ migrations | `python migrate.py status` |
-| تطبيق الـ migrations | `python migrate.py up` |
-| triggers الأوديت | `python audit_setup.py install` (آمن يتكرّر) |
-
-**أي تعديل في الباك-إند مش هيبان غير بعد إعادة تشغيل السيرفر.**
+| تطوير محلي (auto-reload) | `python app.py` — 127.0.0.1:5000 |
+| إنتاج | `python serve.py` — waitress |
+| الاختبارات | `pytest` (بتشغّل MySQL/MariaDB مؤقت على الجهاز — شوف `tests/README.md`) |
+| جداول راصد | `python migrate.py status` / `up` (بتتطبّق تلقائياً عند التشغيل) |
+| أول أدمن | `python migrate.py create-admin <name>` |
+| triggers الأوديت | `python audit_setup.py install` |
 
 ## بنية الكود
 
 ```
-core.py         الأساس المشترك: _db, الثوابت, limiter, الصلاحيات, decorators, الأمان
-                مبيستوردش أي blueprint (تفادي circular imports)
-app.py          الـ application factory — بيجمّع الـ blueprints
-serve.py        نقطة تشغيل الإنتاج (waitress)
-pages.py        تقديم الصفحات والملفات الثابتة
-auth.py         دخول/خروج/حالة        account.py      حساب المستخدم
-reports.py      لوحة Cost (كاش + تحديث خلفي)
-data_entry/     رفع إكسل + تعديل/حذف   admin_panel/    إدارة اليوزرات
-crm.py          العملاء                subcontract.py  مقاولي الباطن
-migrate.py      نظام migrations خفيف   audit_setup.py  triggers الأوديت
-frontend/       admin/ cost/ crm/ customer/ data-entry/ home/ shared/ img/ vendor/ subcontract/
-migrations/     ملفات .sql مرقّمة      tests/          pytest
+settings.py     مجلد البيانات (RASID_DATA_DIR أو ./instance) + إعدادات الاتصال + إعدادات البرنامج (rasid_settings)
+db_conn.py      الاتصال بالقاعدة (pool واحد) + محرك الرفع/التعديل/الحذف من Excel
+migrate.py      خطوات جداول راصد: migrations/NNNN_*.py فيها up(conn)
+lookups.py      أعمدة الـlookup والقوائم المرجعية — من الـ Foreign Keys + تعديلات الأدمن
+config.py       التحقق من الدخول وقفل الحساب
+core.py         الأساس المشترك: الثوابت، limiter، الصلاحيات، decorators، الأمان، الهوية
+app.py          الـ application factory     serve.py   تشغيل الإنتاج
+auth.py         دخول/خروج/حالة               account.py الحساب + ملخّص الأدمن
+data_entry/     إدارة البيانات               admin_panel/ لوحة الأدمن
+pages.py        الصفحات والملفات الثابتة + manifest + brand.js
+frontend/       home/ data-entry/ admin/ shared/ img/ vendor/
+tools/          make_icon.py (أيقونة راصد الافتراضية)
 ```
-
-الروابط العامة (`/shared` `/img` `/vendor` `/home`) ثابتة رغم إن الملفات
-اتنقلت تحت `frontend/` — `pages.py` بيوجّهها.
 
 ## قواعد ثابتة
 
-- **الاختبارات آمنة افتراضياً.** `tests/conftest.py` بيبني قاعدة مؤقتة
-  (`project_costing_unittest`) وبيمسحها آخر الجلسة. متشغّلش الاختبارات
-  على قاعدة الإنتاج، ومتظبّطش `PZ_DB_DATABASE` قبلها.
-- **أي `ALTER` على أعمدة جدول** لازم يتبعه `python audit_setup.py install`
-  عشان triggers الأوديت تشمل الأعمدة الجديدة.
-- **تغيير الـ schema** بيتعمل في ملف `migrations/NNNN_وصف.sql` مرقّم، مش يدوي.
-- **أسماء جداول الداتابيز عربية** — دي مقصودة، متترجمهاش.
+- **ممنوع أي اتصال بسيرفر شركة أو قاعدة إنتاج أثناء التطوير أو الاختبار.** الاختبارات
+  عندها حارس شبكة بيرفض أي اتصال بره الجهاز.
+- **جداول راصد نفسه بتبدأ بـ `rasid_`**، وأي تغيير فيها بيتعمل كخطوة جديدة في `migrations/`
+  تكون آمنة لو اتشغّلت مرتين (MySQL بيعمل commit لأي DDL فوراً).
+- **جداول الشركة مش بتاعتنا:** راصد ما يغيّرش بنيتها إلا بطلب صريح من الأدمن (مثلاً تفعيل
+  الحذف القابل للاسترجاع)، وبعد نسخة احتياطية وتأكيد.
+- **مفيش أسماء جداول أو بيانات لشركة معيّنة في الكود.** `tests/test_rasid_core.py` بيتأكد من ده.
 - **التعليقات في الكود بالعربي** — امشي على نفس الأسلوب.
-- الإنتاج خلف Tailscale Funnel، فكل الترافيك جاي من 127.0.0.1
-  والـ IP الحقيقي بيتقري من `X-Forwarded-For` (`LoopbackProxyFix`).
 
 ## متغيرات البيئة
 
-`PZ_DB_SERVER/DATABASE/PORT/USERNAME/PASSWORD` — الاتصال بالـ DB
-`FLASK_SECRET_KEY` — توقيع الجلسات (يُفضّل env بدل ملف `.secret_key`)
-`ADMIN_PANEL_PASSWORD` · `FLASK_HTTPS=1` (كوكي آمن، لازم مع HTTPS)
-`IDLE_TIMEOUT_SECONDS` (افتراضي 1800) · `PORT` · `THREADS` (افتراضي 8) · `LOG_LEVEL`
+`RASID_DATA_DIR` — مجلد البيانات (config.json، .secret_key، logs، cache)
+`RASID_DB_HOST/PORT/NAME/USER/PASSWORD` — الاتصال بالقاعدة (بتغلب config.json)
+`FLASK_SECRET_KEY` · `ADMIN_PANEL_PASSWORD` · `FLASK_HTTPS=1` (كوكي آمن، لازم مع HTTPS)
+`IDLE_TIMEOUT_SECONDS` (افتراضي 1800) · `HOST` · `PORT` · `THREADS` (افتراضي 8) · `LOG_LEVEL`
 
-اللوجات في `logs/app.log` — بتتدوّر عند 5MB × 10 ملفات.
+اللوجات في `<مجلد البيانات>/logs/app.log` — بتتدوّر عند 5MB × 10 ملفات.

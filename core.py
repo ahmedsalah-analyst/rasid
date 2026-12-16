@@ -22,13 +22,13 @@ from logging.handlers import RotatingFileHandler
 from flask import request, jsonify, session, g, Response
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from flask_caching import Cache
 
 # ── إعداد اللوجات: console + ملف بيتدوّر تلقائياً (5MB × 10 ملفات = 50MB كحد أقصى) ──
 # بدل ما اللوجات تروح للـ console بس وتضيع مع قفل التيرمنال — دلوقتي بتتحفظ في
 # logs/app.log وبتتقطّع لما توصل 5MB (app.log.1, app.log.2, ...) عشان متكبرش لا نهائي.
-_LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
-os.makedirs(_LOG_DIR, exist_ok=True)
+import settings  # noqa: E402  (مجلد البيانات + الإعدادات)
+
+_LOG_DIR = str(settings.data_path("logs", "x").parent)
 _LOG_LEVEL = getattr(logging, os.environ.get("LOG_LEVEL", "INFO").upper(), logging.INFO)
 _log_formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
@@ -61,12 +61,7 @@ except Exception:
 # كل الواجهات اتنظّمت تحت frontend/ (الروابط/URLs فضلت زيّها بالظبط — الديسك بس اتنظّم)
 BASE_DIR      = os.path.dirname(os.path.abspath(__file__))
 FRONTEND_DIR  = os.path.join(BASE_DIR, "frontend")
-DASHBOARD_DIR = os.path.join(FRONTEND_DIR, "cost")
-CUSTOMER_DIR  = os.path.join(FRONTEND_DIR, "customer")
 COST_ENTRY_DIR = os.path.join(FRONTEND_DIR, "data-entry")
-CRM_DIR       = os.path.join(FRONTEND_DIR, "crm")
-SUBCONTRACT_DIR = os.path.join(FRONTEND_DIR, "subcontract")
-RECONCILE_DIR = os.path.join(FRONTEND_DIR, "reconcile")
 ADMIN_DIR     = os.path.join(FRONTEND_DIR, "admin")
 HOME_DIR      = os.path.join(FRONTEND_DIR, "home")
 SHARED_DIR    = os.path.join(FRONTEND_DIR, "shared")
@@ -80,14 +75,21 @@ ADMIN_PERMISSIONS  = {"admin", "editor", "viewer"}
 MIN_PASSWORD_LENGTH = 8
 # مهلة الخمول: خروج تلقائي بعد كام ثانية من غير أي نشاط حقيقي (30 دقيقة)
 IDLE_TIMEOUT_SECONDS = int(os.environ.get("IDLE_TIMEOUT_SECONDS", 30 * 60))
-_SYSTEM_TABLES     = {"app_users", "audit_log", "schema_migrations", "user_sessions"}
-# جداول القوائم المرجعية الصغيرة — بتتشال من قوايم اختيار الجداول في data-entry
-# وتتدار من شاشة «إدارة القوائم المرجعية» المستقلة (مش بتختفي من منطق الصلاحيات).
-REFERENCE_TABLES   = {"العملة", "حالة الاعتماد", "حاله المشروع", "نوع اليومية",
-                      "الوحدة", "النشاط", "pzone_role", "المناطق"}
-# جداول مخفية تماماً من كل قوايم المستخدم (أبعاد — المستخدم مالهوش دعوة بيها):
-# dimdate جدول تقويم بيغذّي تقارير Cost (مايتمسحش)
-HIDDEN_TABLES      = {"dimdate"}
+# جداول راصد نفسه (rasid_*) + جداول النظام من النسخة القديمة (قبل راصد) — مش جداول شغل
+_LEGACY_SYSTEM_TABLES = {"app_users", "audit_log", "schema_migrations", "user_sessions"}
+
+
+def is_system_table(name: str) -> bool:
+    n = (name or "").lower()
+    return n.startswith("rasid_") or n in _LEGACY_SYSTEM_TABLES
+
+
+def hidden_tables() -> set:
+    """جداول مخفية تماماً من قوايم المستخدم (إعداد hidden_tables من لوحة الأدمن)."""
+    try:
+        return {str(t) for t in (settings.get("hidden_tables") or [])}
+    except Exception:
+        return set()
 
 
 def validate_password_strength(pw: str):
@@ -132,7 +134,7 @@ def restrict_file_perms(path):
 _excel_cache: dict = {}
 
 # ── مجلد مخصص لملفات الإكسل المرفوعة مؤقتاً ──
-_UPLOAD_TMP_DIR = os.path.join(tempfile.gettempdir(), "pzone_cost_control_uploads")
+_UPLOAD_TMP_DIR = os.path.join(tempfile.gettempdir(), "rasid_uploads")
 os.makedirs(_UPLOAD_TMP_DIR, exist_ok=True)
 _UPLOAD_MAX_AGE_SECONDS = 2 * 60 * 60
 _UPLOAD_CLEANUP_INTERVAL_SECONDS = 30 * 60
@@ -159,44 +161,52 @@ def _cleanup_stale_uploads():
 def start_cleanup_job():
     threading.Thread(target=_cleanup_stale_uploads, daemon=True).start()
 
-# ── حساب تجريبي للتطوير المحلي فقط (مقفول افتراضياً — يتفعّل بـ ENABLE_TEST_USER=1) ──
-_TEST_USER_ENABLED = os.environ.get("ENABLE_TEST_USER", "0") == "1"
-TEST_USER = {
-    "username": os.environ.get("TEST_USER_NAME", "test"),
-    "password": os.environ.get("TEST_USER_PASSWORD", "1234"),
-    "name": "مستخدم تجريبي",
-    "permissions": "viewer",
-}
+# ── الهوية (الاسم/الإيميل/الألوان) — من الإعدادات (rasid_settings)، مش ثوابت في الكود ──
+def brand_name(lang: str = "ar") -> str:
+    try:
+        return settings.brand_name(lang)
+    except Exception:
+        return settings.DEFAULTS["brand_name_ar" if lang == "ar" else "brand_name_en"]
+
+
+def setting(key: str):
+    """قيمة إعداد، أو قيمته الافتراضية لو القاعدة مش متاحة."""
+    try:
+        return settings.get(key)
+    except Exception:
+        return settings.DEFAULTS.get(key)
+
+
+def export_header_color() -> str:
+    """لون هيدر ملفات Excel المصدّرة (openpyxl: hex من غير #)."""
+    return str(setting("color_primary") or "#1F5FD6").lstrip("#").upper()
+
 
 # ── عناصر الـ Workspace (على السيرفر عشان محدش يشوفها إلا لو مسجّل دخول) ──
-WORKSPACE_ITEMS = [
-    {"label": "Cost",         "label_ar": "التكاليف",       "icon": "fa-solid fa-chart-pie",      "url": "/dashboard/",  "ready": True},
-    {"label": "Customer",     "label_ar": "العملاء",         "icon": "fa-solid fa-users",          "url": "/customer/", "ready": True},
-    {"label": "Sub Contract", "label_ar": "مقاولات الباطن",  "icon": "fa-solid fa-file-signature", "url": "/subcontract/", "ready": True},
-    {"label": "Data Manager", "label_ar": "إدارة البيانات",  "icon": "fa-solid fa-database",       "url": "/cost-entry/", "ready": True},
-    {"label": "All",          "label_ar": "الكل",            "icon": "fa-solid fa-border-all",     "url": None, "ready": False},
-    {"label": "CRM",          "label_ar": "علاقات العملاء",  "icon": "fa-solid fa-handshake",      "url": "/crm/", "ready": True},
-    {"label": "Reconcile",    "label_ar": "مطابقة القيود",   "icon": "fa-solid fa-scale-balanced", "url": "/reconcile/", "ready": True, "gate": "reconcile"},
-]
+def workspace_items() -> list:
+    items = [{"label": "Data Manager", "label_ar": "إدارة البيانات", "icon": "fa-solid fa-database",
+              "url": "/cost-entry/", "ready": True}]
+    # روابط التقارير اللي الأدمن ضافها (عرضها وصلاحياتها بالكامل في R4)
+    for link in (setting("report_links") or []):
+        if isinstance(link, dict) and link.get("url"):
+            items.append({"label": link.get("title_en") or link.get("title") or "Report",
+                          "label_ar": link.get("title") or link.get("title_en") or "تقرير",
+                          "icon": "fa-solid fa-chart-column", "url": link["url"], "ready": True,
+                          "external": True})
+    return items
 
-# ── اسم الشركة (البراند) — المصدر الوحيد لكل النصوص الظاهرة (فرونت + manifest) ──
-# غيّره هنا بس → يتغيّر في كل مكان (brand.js يتولّد منه، manifest يتحقن منه).
-BRAND = "P.Zone"
-# الاسم الكامل للتطبيق (اسم الشركة + المنتج) — يظهر في manifest/الفوتر/كارت الحساب
-APP_NAME = BRAND + " Cost Control"
-# إيميل الدعم الفني (ظاهر للمستخدم في كارت الحساب) — مصدر واحد
-IT_SUPPORT_EMAIL = os.environ.get("IT_SUPPORT_EMAIL", "ahmedsalahfarah733@gmail.com")
 
-# ── ألوان تصدير Excel (openpyxl hex بلا #) — مصدر واحد لكل ملفات التصدير ──
-# (الفرونت ألوانه من tokens.css؛ دي نظيرها للباك-إند. غيّرهم لتبديل هوية التصدير.)
-EXPORT_GREEN = "074237"        # = --primary-green
-EXPORT_GREEN_TEXT = "FFFFFF"
-EXPORT_RED_FILL = "FDECEC"
-EXPORT_RED_TEXT = "C0392B"
+def json_safe(value):
+    """قيمة صالحة للـ JSON: Decimal → float، والتواريخ → ISO."""
+    import decimal
+    if isinstance(value, decimal.Decimal):
+        return float(value)
+    if pd is not None and isinstance(value, pd.Timestamp):
+        return value.isoformat()
+    if isinstance(value, (datetime.datetime, datetime.date)):
+        return value.isoformat()
+    return value
 
-# ── ألوان الـPWA (manifest: شريط الحالة + خلفية شاشة البداية) — مصدر واحد ──
-PWA_THEME_COLOR = "#022c22"   # theme_color (شريط حالة التطبيق المثبّت)
-PWA_BG_COLOR    = "#0e1613"   # background_color (خلفية splash)
 
 # ── تنسيق التواريخ الموحّد للباك-إند (نظير PZFmt في الفرونت) ──
 # العرض دايمًا يوم/شهر/سنة. أي endpoint بيطلّع تاريخ للواجهة يستخدم دول بدل .isoformat().
@@ -238,16 +248,6 @@ limiter = Limiter(
     default_limits=["200 per day", "50 per hour"],
     storage_uri=_RATELIMIT_STORAGE_URI,
 )
-
-# ── كاش مشترك (يتربط بالـ app في الـ factory عن طريق init_app) ──
-# FileSystemCache: يفضل بعد إعادة التشغيل زي ملف الكاش القديم. timeout=0 = بلا انتهاء
-# (بنتحكّم في الحداثة بأنفسنا عبر cached_at + التحديث الدوري في الخلفية).
-cache = Cache(config={
-    "CACHE_TYPE": "FileSystemCache",
-    # قابل للتوجيه بـ PZ_CACHE_DIR عشان التستات ماتلوّثش كاش الإنتاج (بيتظبّط في conftest)
-    "CACHE_DIR": os.environ.get("PZ_CACHE_DIR") or os.path.join(BASE_DIR, ".cache"),
-    "CACHE_DEFAULT_TIMEOUT": 0,
-})
 
 # ════════════════════════════════════════
 #   ردود الأخطاء الموحّدة
@@ -304,7 +304,8 @@ def _admin_authed() -> bool:
 
 def _filter_allowed_tables(all_tables):
     """يفلتر قائمة جداول خام حسب صلاحيات المستخدم الحالي (بعد استبعاد جداول النظام)."""
-    all_tables = [t for t in all_tables if t not in _SYSTEM_TABLES and t not in HIDDEN_TABLES]
+    hidden = hidden_tables()
+    all_tables = [t for t in all_tables if not is_system_table(t) and t not in hidden]
     if session.get("permissions") == "admin":
         return all_tables
     raw = (session.get("allowed_tables") or "").strip()
@@ -324,15 +325,9 @@ def _user_allowed_tables():
     return _filter_allowed_tables(all_tables)
 
 def _table_permitted(table_name: str) -> bool:
-    if not table_name or table_name in _SYSTEM_TABLES:
+    if not table_name or is_system_table(table_name):
         return False
     return table_name in _user_allowed_tables()
-
-def _can_see_reconcile() -> bool:
-    """شاشة مطابقة القيود: أدمن أو editor أو مسموح له جدول «تحليل التكاليف»."""
-    if session.get("permissions") in ("admin", "editor"):
-        return True
-    return _table_permitted("تحليل التكاليف")
 
 def _role_can(action: str) -> bool:
     """action: 'view' (تصفح/Preview/تحميل) | 'write' (Insert/Update) | 'delete'"""
@@ -542,11 +537,6 @@ class LoopbackProxyFix:
                 environ["REMOTE_ADDR"] = real_ip
         return self.wsgi_app(environ, start_response)
 
-# قائمة الأجهزة المسموح لها (الفلتر نفسه معطّل حالياً — شوف install_security)
-ALLOWED_IPS = {
-    "26.255.248.184", "127.0.0.1", "::1", "26.177.156.115", "10.0.0.115",
-}
-
 _CSRF_COOKIE_NAME = "csrf_token"
 _CSRF_HEADER_NAME = "X-CSRF-Token"
 _CSRF_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -568,13 +558,6 @@ def install_security(app):
         sent = request.headers.get(_CSRF_HEADER_NAME, "")
         if not sent or not secrets.compare_digest(sent, session.get("csrf_token", "")):
             return jsonify({"success": False, "message": "طلب مرفوض: توكن الحماية (CSRF) غير صحيح"}), 403
-
-    @app.before_request
-    def ip_whitelist():
-        pass  # معطّل مؤقتاً — فعّله بعد حل مشكلة الـ Firewall مع IT
-        # real_ip = request.headers.get("X-Forwarded-For", request.remote_addr).split(",")[0].strip()
-        # if real_ip not in ALLOWED_IPS:
-        #     return jsonify({"message": "Access denied"}), 403
 
     @app.after_request
     def set_security_headers(response):
@@ -598,14 +581,12 @@ def install_security(app):
         # unsafe-inline اتشال (أي سكربت محقون XSS مش هيشتغل). كل الأصول محلية (مفيش CDN).
         nonce = getattr(g, "csp_nonce", "")
         script_src = "script-src 'self'" + (f" 'nonce-{nonce}'" if nonce else "")
-        # الخريطة (dashboard) بتجيب بلاطات من openstreetmap — بس دي اللي محتاجة img خارجي
-        img_extra = " https://*.tile.openstreetmap.org" if request.path.startswith("/dashboard") else ""
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
             + script_src + "; "
             "style-src 'self' 'unsafe-inline'; "   # style="" inline كتير — منخفض الخطورة
             "font-src 'self'; "
-            "img-src 'self' data:" + img_extra + "; "
+            "img-src 'self' data:; "
             "media-src 'self'; "
             "connect-src 'self'; "
             "object-src 'none'; "

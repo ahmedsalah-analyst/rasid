@@ -1,4 +1,4 @@
-"""trash.py — سلة المحذوفات (soft-delete): قائمة الجداول المدعومة + عرض الصفوف المحذوفة + الاسترجاع."""
+"""trash.py — سلة المحذوفات (soft-delete): كل جدول فيه is_deleted + عرض الصفوف المحذوفة + الاسترجاع."""
 from . import bp_admin
 from ._shared import *
 
@@ -15,7 +15,7 @@ def admin_deleted_tables():
     out = []
     try:
         with engine.connect() as conn:
-            for tbl in SOFT_DELETE_TABLES:
+            for tbl in soft_delete_tables():
                 try:
                     n = conn.execute(text(f"SELECT COUNT(*) FROM `{tbl}` WHERE is_deleted = 1")).scalar()
                 except Exception:
@@ -37,10 +37,10 @@ def admin_deleted_rows():
     from sqlalchemy import text
     table = (request.args.get("table") or "").strip()
     q = (request.args.get("q") or "").strip()
-    meta = SOFT_DELETE_TABLES.get(table)
+    meta = soft_delete_tables().get(table)
     if not meta:
         return _admin_error("جدول غير مدعوم للاسترجاع", 400)
-    # pk/label أسماء ثابتة من SOFT_DELETE_TABLES (مش إدخال مستخدم) → آمنة بين backticks؛
+    # pk/label من information_schema (مش إدخال مستخدم) → آمنة بين backticks؛
     # قيمة البحث نفسها parametrized (:q) ضد الحقن.
     pk, label = meta["pk"], meta["label"]
     try:
@@ -76,7 +76,7 @@ def admin_restore():
     from sqlalchemy import text, bindparam
     data = request.get_json(silent=True) or {}
     table = (data.get("table") or "").strip()
-    meta = SOFT_DELETE_TABLES.get(table)
+    meta = soft_delete_tables().get(table)
     if not meta:
         return _admin_error("جدول غير مدعوم للاسترجاع", 400)
     # اجمع المفاتيح: pks (مصفوفة) أو pk (واحد) — من غير فاضي/تكرار، حد أقصى 500 (زي حد العرض)
@@ -96,13 +96,6 @@ def admin_restore():
             ).bindparams(bindparam("vals", expanding=True))
             res = conn.execute(stmt, {"vals": pks})
         logger.info("ADMIN_RESTORE table=%s count=%s rows=%s", table, len(pks), res.rowcount)
-        # استرجاع صفوف في مركز التكلفة/تحليل التكاليف بيغيّر مطابقة القيود → نبطّل كاشها
-        if table in ("مركز التكلفة", "تحليل التكاليف"):
-            try:
-                import reconcile
-                reconcile.invalidate("admin-restore")
-            except Exception:
-                pass
         return jsonify({"success": True, "restored": res.rowcount, "requested": len(pks)}), 200
     except Exception as e:
         return _admin_error(str(e), 500)

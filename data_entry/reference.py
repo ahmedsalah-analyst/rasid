@@ -1,48 +1,40 @@
 """data_entry/reference.py — «إدارة القوائم المرجعية».
 
-جداول الـlookup الصغيرة (الوحدة، نوع اليومية، العملة… إلخ) اتشالت من قوايم اختيار
-الجداول في data-entry، وبتتدار من هنا بشاشة مستقلة. الوصول للأدمن + المحرّر (editor)
-حسب الدور — مش حسب whitelist المستخدم، لأن دي قوايم عامّة.
+القوائم المرجعية جداول صغيرة بتشاور عليها جداول تانية (الوحدات، العملات، الحالات…).
+بتتكتشف من الـ Foreign Keys أو من إعداد reference_tables (lookups.py)، وبتتدار من شاشة
+مستقلة. الوصول للأدمن + المحرّر (editor) حسب الدور — لأن دي قوايم عامّة.
 
-ملاحظات أمان/سلامة بيانات:
-- الجداول الرئيسية بتخزّن قيمة الـlookup كنص متكرّر (denormalized) مش FK، فـ:
-  • حذف قيمة مستخدمة → ممنوع (بيدّي عدد الصفوف + تصدير xlsx بيها).
-  • تعديل (rename) قيمة مستخدمة → cascade: بيحدّث الاسم في القائمة + كل الصفوف
-    المرتبطة في معاملة واحدة، مع تسجيل أوديت لكل جدول اتمسّ.
+سلامة البيانات:
+- حذف قيمة مستخدمة في أي جدول → ممنوع (بيدّي عدد الصفوف + تصدير xlsx بيها).
+- تعديل الاسم بيغيّر صف القائمة بس؛ الجداول التانية بتشاور بالكود فمش محتاجة تتغيّر.
 """
 import io
 import uuid
 from flask import request, jsonify, session, send_file
 from sqlalchemy import text
-import core, reports
+import core
+import lookups
 from core import _db, limiter, logger, _ce_error, login_required, db_required
 from . import bp_data
-from ._shared import (LOOKUP_MAP, _editable_columns, _has_audit_triggers,
+from ._shared import (_editable_columns, _has_audit_triggers,
                       _set_audit_session, _write_app_audit, _friendly_db_error)
 
 
 # ── خريطة عكسية: جدول مرجعي ← (عمود id، عمود الاسم، الجداول اللي بتستهلكه) ──
 def _ref_meta(ref):
-    """يرجّع (id_col, label_col, consumers) من LOOKUP_MAP.
-    consumers: [{main, id_col, text_col}] — id_col عمود الكود في الجدول الرئيسي،
-    text_col عمود النص المتكرّر (أو None لو الجدول بيخزّن الكود بس)."""
-    id_col = label_col = None
-    consumers = []
-    for main, specs in LOOKUP_MAP.items():
-        for s in specs:
-            if s.get("lk") == ref:
-                id_col = s.get("lk_id")
-                label_col = s.get("lk_label")
-                consumers.append({"main": main, "id_col": s.get("id"),
-                                  "text_col": s.get("text")})
-    return id_col, label_col, consumers
+    """(id_col, label_col, consumers) للقائمة: من الأعمدة اللي بتشاور عليها، وإلا المفتاح وأول عمود نصّي."""
+    id_col, label_col = lookups.reference_meta(ref)
+    if not id_col:
+        id_col = _db.get_primary_key(ref)
+        label_col = lookups.label_column(ref, id_col) if id_col else None
+    return id_col, label_col, lookups.consumers(ref)
 
 
 def _ref_guard(table):
     """بوابة الشاشة: دور admin/editor + الجدول لازم يكون مرجعي. يرجّع رد خطأ أو None."""
     if session.get("permissions") not in ("admin", "editor"):
         return _ce_error("مش مسموح — الشاشة دي للأدمن والمحرّر بس", 403)
-    if table not in core.REFERENCE_TABLES:
+    if table not in lookups.reference_tables():
         return _ce_error("الجدول ده مش قائمة مرجعية", 400)
     return None
 
@@ -99,7 +91,7 @@ def ref_tables():
     try:
         all_tables = set(_db.get_all_tables())
         with engine.connect() as conn:
-            for t in sorted(core.REFERENCE_TABLES):
+            for t in lookups.reference_tables():
                 if t not in all_tables:
                     continue
                 cnt = conn.execute(text(f"SELECT COUNT(*) FROM `{t}`")).scalar() or 0
@@ -133,7 +125,7 @@ def ref_rows():
             for r in res:
                 rec = {}
                 for c, v in zip(colnames, r):
-                    rec[c] = None if core.pd.isna(v) else reports._json_safe(v)
+                    rec[c] = None if core.pd.isna(v) else core.json_safe(v)
                 rows.append(rec)
         return jsonify({"success": True, "table": table, "columns": colnames,
                         "rows": rows, "id_col": id_col, "label_col": label_col,
@@ -260,7 +252,6 @@ def ref_update():
                         _write_app_audit(conn, main, "UPDATE", None,
                                          {tcol: {"old": old_label, "new": new_label}},
                                          r2.rowcount, bid)
-        reports._reports_refresh_after_write()
         return jsonify({"success": True, "updated": res.rowcount,
                         "cascaded": cascaded}), 200
     except Exception as e:
@@ -304,7 +295,6 @@ def ref_delete():
                 _write_app_audit(conn, table, "DELETE", None, None, res.rowcount, bid)
             else:
                 _write_app_audit(conn, table, "DELETE", idval, None, res.rowcount, bid)
-        reports._reports_refresh_after_write()
         return jsonify({"success": True, "deleted": res.rowcount}), 200
     except Exception as e:
         return _ce_error(_friendly_db_error(e), 500)

@@ -1,39 +1,26 @@
 {% extends "_partials/_base.html" %}
 {% block head %}
-    <title>{brand} | Cost Control</title>
+    <title>{brand}</title>
     {{ js("csrf", "brand", "theme") }}
-    <link rel="icon" type="image/png" href="/img/logo.PNG" />
+    <link rel="icon" type="image/png" href="/img/icon-192.png" />
 
     <!-- ── PWA: تثبيت على الموبايل + شكل تطبيق ── -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#022c22" />
+    <meta name="theme-color" content="#0F2A5C" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="P.Zone" />
+    <meta name="apple-mobile-web-app-title" content="راصد" />
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
 
-    <!-- شاشات إطلاق iPhone (splash) — تجربة فتح نضيفة بدل الشاشة البيضا -->
-    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/splash/iphone-750x1334.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/img/splash/iphone-828x1792.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1125x2436.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1242x2208.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1242x2688.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1170x2532.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1284x2778.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1179x2556.png" />
-    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/img/splash/iphone-1290x2796.png" />
 
     {# الخطوط والأيقونات (محلية — مستقلة عن الإنترنت) ثم CSS التطبيق #}
     {{ css("/vendor/fonts/tajawal.css", "/vendor/fontawesome/all.min.css", "tokens", "/home/main.css", "/vendor/fonts/material-symbols.css", "/home/index.css", "pz-btn", "pz-modal", "pz-toast") }}
 {% endblock %}
 {% block body %}
 
-    <!-- ── خلفية الفيديو ── -->
-    <div class="video-background">
-        <video id="bg-video" autoplay muted loop playsinline>
-            <source src="img/background.mp4" type="video/mp4" />
-        </video>
+    <!-- ── الخلفية: تدرّج ألوان راصد (الشركة تقدر تحط صورة أو فيديو من لوحة الأدمن — R4) ── -->
+    <div class="video-background rasid-default-bg">
         <div class="video-overlay"></div>
     </div>
 
@@ -43,8 +30,8 @@
         <!-- الهيدر -->
         <header class="main-header">
             <div class="logo-wrapper">
-                <img src="img/logo.PNG" data-brand-alt alt="P.Zone" class="logo-img" />
-                <h1 data-brand>P.Zone</h1>
+                <img src="/img/logo.png" data-brand-alt alt="راصد" class="logo-img" />
+                <h1 data-brand>راصد</h1>
             </div>
         </header>
 
@@ -251,7 +238,7 @@
 
     <!-- ── فوتر: اسم النظام + رقم الإصدار ── -->
     <footer id="app-version-bar">
-        <span data-app-name>P.Zone Cost Control</span> · <span id="app-version">v1.0.0</span> · © <span id="app-year">2026</span>
+        <span data-app-name>راصد</span> · <span id="app-version">v1.0.0</span> · © <span id="app-year">2026</span>
     </footer>
 
     {{ js("pz-format", "msglog", "pz-toast", "session", "pz-modal") }}

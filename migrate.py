@@ -1,157 +1,151 @@
 """
-migrate.py — نظام migrations خفيف لتتبّع تغييرات الـ schema.
+migrate.py — Rasid's own tables (rasid_*), created and upgraded step by step.
 
-كل تغيير في الـ schema بيتكتب في ملف .sql مرقّم جوه مجلد migrations/ (مثال
-0002_add_something.sql)، والسكربت ده بيطبّقهم بالترتيب مرة واحدة بس، ويسجّل
-اللي اتطبّق في جدول schema_migrations.
+Each step is a file migrations/NNNN_name.py with a docstring and a function up(conn).
+Steps run in order, once each, and are recorded in rasid_schema_migrations. They only
+create or change Rasid's own tables; they never touch the company's tables.
 
-الاستخدام:
-    python migrate.py status      عرض المطبّق والمنتظر
-    python migrate.py up          تطبيق كل الملفات اللي لسه ماتطبّقتش
-    python migrate.py baseline    تسجيل كل الملفات الحالية كـ "متطبّقة" من غير تنفيذ
-                                  (للقاعدة الموجودة اللي الـ schema فيها متظبّط بالفعل)
+MySQL commits DDL immediately, so a step cannot be rolled back half way. Every step is
+therefore written to be safe to run again (CREATE TABLE IF NOT EXISTS, copy only into
+an empty table …): if one fails, fix the cause and run it again.
 
-إضافة migration جديد:
-    اعمل ملف migrations/0002_وصف_قصير.sql فيه جمل SQL مفصولة بـ ";" ثم "python migrate.py up"
+The app applies pending steps automatically at start-up. From the command line:
+    python migrate.py status                 what is applied and what is pending
+    python migrate.py up                     apply pending steps
+    python migrate.py create-admin <name>    add an admin account (asks for the password)
 """
-import glob
-import os
+from __future__ import annotations
+
+import getpass
+import importlib.util
 import sys
+from pathlib import Path
 
 from sqlalchemy import text
 
-# ويندوز بيفتح الـ console بترميز cp1252 اللي مبيعرفش يطبع عربي — نحوّله UTF-8
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import config
-
-MIGRATIONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "migrations")
+MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+TRACKING_TABLE = "rasid_schema_migrations"
+_LOCK_NAME = "rasid_migrate"
 
 
-def _engine():
-    engine = config.get_engine()
+def _steps() -> list[tuple[str, Path]]:
+    files = sorted(p for p in MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.py"))
+    return [(p.stem, p) for p in files]
+
+
+def _load(path: Path):
+    spec = importlib.util.spec_from_file_location(f"rasid_migration_{path.stem}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if not callable(getattr(mod, "up", None)):
+        raise RuntimeError(f"{path.name} has no up(conn) function")
+    return mod
+
+
+def _ensure_tracking(conn) -> None:
+    conn.execute(text(
+        f"CREATE TABLE IF NOT EXISTS {TRACKING_TABLE} ("
+        "  version VARCHAR(255) NOT NULL PRIMARY KEY,"
+        "  applied_at DATETIME NOT NULL"
+        ") CHARACTER SET utf8mb4"))
+
+
+def applied_versions(conn) -> set[str]:
+    _ensure_tracking(conn)
+    return {r[0] for r in conn.execute(text(f"SELECT version FROM {TRACKING_TABLE}"))}
+
+
+def pending(engine) -> list[str]:
+    with engine.begin() as conn:
+        done = applied_versions(conn)
+    return [v for v, _ in _steps() if v not in done]
+
+
+def upgrade(engine, log=print) -> list[str]:
+    """Applies every pending step; returns the versions applied. Raises on the first failure."""
+    applied: list[str] = []
+    with engine.connect() as conn:
+        # one process at a time (two service starts, or the CLI while the app starts)
+        got = conn.execute(text("SELECT GET_LOCK(:n, 60)"), {"n": _LOCK_NAME}).scalar()
+        if got != 1:
+            raise RuntimeError("another process is applying migrations; try again in a minute")
+        try:
+            done = applied_versions(conn)
+            conn.commit()
+            for version, path in _steps():
+                if version in done:
+                    continue
+                mod = _load(path)
+                title = (mod.__doc__ or "").strip().splitlines()[0] if mod.__doc__ else ""
+                log(f"applying {version}: {title}")
+                mod.up(conn)
+                conn.execute(text(f"INSERT INTO {TRACKING_TABLE} (version, applied_at) VALUES (:v, NOW())"),
+                             {"v": version})
+                conn.commit()
+                applied.append(version)
+        finally:
+            conn.execute(text("SELECT RELEASE_LOCK(:n)"), {"n": _LOCK_NAME})
+            conn.commit()
+    return applied
+
+
+def create_admin(engine, username: str, password: str, name: str | None = None) -> int:
+    """Adds an admin account; returns its user_id. Raises ValueError on a weak password or a taken name."""
+    import bcrypt
+    from core import validate_password_strength
+    username = (username or "").strip()
+    if not username:
+        raise ValueError("اسم المستخدم مطلوب")
+    ok, msg = validate_password_strength(password)
+    if not ok:
+        raise ValueError(msg)
+    pw_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    with engine.begin() as conn:
+        if conn.execute(text("SELECT 1 FROM rasid_users WHERE username = :u"), {"u": username}).first():
+            raise ValueError("اسم المستخدم ده موجود فعلاً")
+        res = conn.execute(text(
+            "INSERT INTO rasid_users (username, name, password_hash, role, allowed_tables) "
+            "VALUES (:u, :n, :p, 'admin', '')"), {"u": username, "n": name or username, "p": pw_hash})
+        return int(res.lastrowid)
+
+
+def _engine_or_exit():
+    import db_conn
+    engine = db_conn.get_engine()
     if engine is None:
-        raise SystemExit("❌ لا يوجد اتصال بقاعدة البيانات (راجع db_config.json)")
+        raise SystemExit("❌ راصد لسه مش متوصّل بقاعدة بيانات (config.json في مجلد البيانات أو متغيرات RASID_DB_*)")
     return engine
 
 
-def _ensure_tracking_table(conn):
-    conn.execute(text(
-        "CREATE TABLE IF NOT EXISTS schema_migrations ("
-        "  version VARCHAR(255) PRIMARY KEY,"
-        "  applied_at DATETIME NOT NULL"
-        ") CHARACTER SET utf8mb4"
-    ))
-
-
-def _applied_versions(conn):
-    rows = conn.execute(text("SELECT version FROM schema_migrations")).fetchall()
-    return {r[0] for r in rows}
-
-
-def _migration_files():
-    return sorted(glob.glob(os.path.join(MIGRATIONS_DIR, "*.sql")))
-
-
-def _version_of(path):
-    return os.path.basename(path)
-
-
-def _statements(sql_text):
-    """يقسّم ملف الـ migration لجمل.
-
-    الملفات اللي فيها trigger/procedure (BEGIN...END) مبيتقسموش على ";" — لأن
-    فيه ";" جوّه جسم الـ trigger — فبنشغّلها كوحدة واحدة. غير كده بنقسّم عادي.
-    ملاحظة: كل ملف يفضّل يحتوي trigger واحد لو محتاج BEGIN...END."""
-    low = sql_text.lower()
-    if "begin" in low and ("create trigger" in low or "create procedure" in low
-                           or "create function" in low):
-        stmt = sql_text.strip()
-        return [stmt] if stmt else []
-    return [s.strip() for s in sql_text.split(";") if s.strip()]
-
-
-def _record(conn, version):
-    conn.execute(
-        text("INSERT INTO schema_migrations (version, applied_at) VALUES (:v, NOW())"),
-        {"v": version},
-    )
-
-
-def cmd_status():
-    engine = _engine()
-    with engine.begin() as conn:
-        _ensure_tracking_table(conn)
-        applied = _applied_versions(conn)
-    files = _migration_files()
-    if not files:
-        print("لا توجد ملفات migrations.")
-        return
-    print("الحالة:")
-    for f in files:
-        v = _version_of(f)
-        mark = "✅ متطبّق" if v in applied else "⏳ منتظر"
-        print(f"  {mark}  {v}")
-    pending = [f for f in files if _version_of(f) not in applied]
-    print(f"\nالمنتظر: {len(pending)} | المطبّق: {len(applied)}")
-
-
-def cmd_up():
-    engine = _engine()
-    with engine.begin() as conn:
-        _ensure_tracking_table(conn)
-        applied = _applied_versions(conn)
-    files = _migration_files()
-    pending = [f for f in files if _version_of(f) not in applied]
-    if not pending:
-        print("✅ لا يوجد migrations منتظرة — القاعدة محدّثة.")
-        return
-    for f in pending:
-        v = _version_of(f)
-        with open(f, "r", encoding="utf-8") as fh:
-            sql = fh.read()
-        print(f"▶️  تطبيق {v} ...")
-        # كل migration في transaction لوحده: لو فشل، نوقف ونسيب اللي قبله متطبّق
-        with engine.begin() as conn:
-            for stmt in _statements(sql):
-                conn.execute(text(stmt))
-            _record(conn, v)
-        print(f"   ✅ اتطبّق {v}")
-    print("\n✅ خلصت كل الـ migrations المنتظرة.")
-
-
-def cmd_baseline():
-    engine = _engine()
-    files = _migration_files()
-    with engine.begin() as conn:
-        _ensure_tracking_table(conn)
-        applied = _applied_versions(conn)
-        stamped = 0
-        for f in files:
-            v = _version_of(f)
-            if v not in applied:
-                _record(conn, v)
-                stamped += 1
-                print(f"  📌 اتسجّل كـ baseline (من غير تنفيذ): {v}")
-    print(f"\n✅ baseline خلص — اتسجّل {stamped} ملف. أي migration جديد بعد كده هيتنفّذ عادي بـ up.")
-
-
-def main():
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+def main(argv: list[str]) -> None:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+    cmd = argv[1] if len(argv) > 1 else "status"
+    engine = _engine_or_exit()
     if cmd == "status":
-        cmd_status()
+        with engine.begin() as conn:
+            done = applied_versions(conn)
+        for version, _ in _steps():
+            print(("✅ " if version in done else "⏳ ") + version)
     elif cmd == "up":
-        cmd_up()
-    elif cmd == "baseline":
-        cmd_baseline()
+        applied = upgrade(engine)
+        print("✅ " + (", ".join(applied) if applied else "لا يوجد جديد — القاعدة محدّثة"))
+    elif cmd == "create-admin" and len(argv) > 2:
+        upgrade(engine, log=lambda _m: None)
+        pw = getpass.getpass("كلمة المرور: ")
+        if pw != getpass.getpass("تأكيد كلمة المرور: "):
+            raise SystemExit("❌ كلمتا المرور مختلفتان")
+        try:
+            uid = create_admin(engine, argv[2], pw)
+        except ValueError as e:
+            raise SystemExit(f"❌ {e}")
+        print(f"✅ اتعمل حساب الأدمن «{argv[2]}» (user_id={uid})")
     else:
         print(__doc__)
-        raise SystemExit(f"أمر غير معروف: {cmd}")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv)

@@ -11,7 +11,6 @@ import pytest
     ("post", "/api/insert"),
     ("post", "/api/update"),
     ("post", "/api/delete"),
-    ("get", "/dashboard/"),
     ("get", "/cost-entry/"),
 ])
 def test_protected_endpoints_require_login(client, method, path):
@@ -27,13 +26,9 @@ def test_me_when_logged_in(auth_client):
     assert body["name"] == "Test User"
 
 
-def test_workspace_returns_dashboard_link_for_cost_item(auth_client):
-    res = auth_client.get("/api/workspace")
-    assert res.status_code == 200
-    items = res.get_json()["items"]
-    cost_item = next(i for i in items if i["label"] == "Cost")
-    assert cost_item["url"] == "/dashboard/"
-    assert cost_item["ready"] is True
+def test_workspace_has_only_generic_items(auth_client):
+    items = auth_client.get("/api/workspace").get_json()["items"]
+    assert [i["url"] for i in items] == ["/cost-entry/"]
 
 
 def test_workspace_returns_cost_entry_link(auth_client):
@@ -45,18 +40,8 @@ def test_workspace_returns_cost_entry_link(auth_client):
     assert cost_entry_item["ready"] is True
 
 
-def test_login_success_with_test_account_when_db_unavailable(client, mocker):
-    # الحساب التجريبي مقفول افتراضياً — نفعّله صراحةً لهذا الاختبار (زي التطوير المحلي)
-    mocker.patch("core._TEST_USER_ENABLED", True)
-    mocker.patch("app.config.verify_user", return_value={"status": "no_db"})
-    res = client.post("/api/login", json={"username": "test", "password": "1234"})
-    assert res.status_code == 200
-    assert res.get_json()["success"] is True
-
-
-def test_test_account_disabled_by_default_when_db_unavailable(client, mocker):
-    # لو الحساب التجريبي مش متفعّل (الوضع الافتراضي/الإنتاج)، لازم يترفض حتى بالباسورد الصح
-    mocker.patch("core._TEST_USER_ENABLED", False)
+def test_no_test_account_when_db_unavailable(client, mocker):
+    # الحساب التجريبي (test/1234) اتشال من المنتج — من غير قاعدة مفيش دخول خالص
     mocker.patch("app.config.verify_user", return_value={"status": "no_db"})
     res = client.post("/api/login", json={"username": "test", "password": "1234"})
     assert res.status_code == 503

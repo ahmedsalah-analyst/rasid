@@ -1,4 +1,4 @@
-"""audit.py — عرض سجل التعديلات (audit_log) بفلترة (جدول/مستخدم/عملية/مصدر/تاريخ) و pagination."""
+"""audit.py — عرض سجل التعديلات (rasid_audit_log) بفلترة (جدول/مستخدم/عملية/مصدر/تاريخ) و pagination."""
 from . import bp_admin
 from ._shared import *
 
@@ -18,9 +18,9 @@ def admin_audit_meta():
             if not _audit_table_exists(conn):
                 return jsonify({"success": True, "tables": [], "users": [], "enabled": False}), 200
             tables = [r[0] for r in conn.execute(text(
-                "SELECT DISTINCT table_name FROM audit_log ORDER BY table_name")).fetchall()]
+                "SELECT DISTINCT table_name FROM rasid_audit_log ORDER BY table_name")).fetchall()]
             users = [r[0] for r in conn.execute(text(
-                "SELECT DISTINCT changed_by FROM audit_log WHERE changed_by IS NOT NULL ORDER BY changed_by")).fetchall()]
+                "SELECT DISTINCT changed_by FROM rasid_audit_log WHERE changed_by IS NOT NULL ORDER BY changed_by")).fetchall()]
         return jsonify({"success": True, "tables": tables, "users": users, "enabled": True}), 200
     except Exception as e:
         return _admin_error(str(e), 500)
@@ -88,11 +88,11 @@ def admin_audit():
             if not _audit_table_exists(conn):
                 return jsonify({"success": True, "items": [], "total": 0, "page": 1,
                                 "pages": 0, "page_size": page_size, "enabled": False}), 200
-            total = conn.execute(text(f"SELECT COUNT(*) FROM audit_log {where_sql}"), params).scalar()
+            total = conn.execute(text(f"SELECT COUNT(*) FROM rasid_audit_log {where_sql}"), params).scalar()
             rows = conn.execute(text(
                 f"SELECT id, table_name, operation, pk_value, changes, changed_by, changed_at, "
                 f"source, status, rows_affected, ip_address, error_msg "
-                f"FROM audit_log {where_sql} {order_sql} "
+                f"FROM rasid_audit_log {where_sql} {order_sql} "
                 f"LIMIT :limit OFFSET :offset"
             ), {**params, "limit": page_size, "offset": (page - 1) * page_size}).fetchall()
 

@@ -1,8 +1,8 @@
 """
 account.py — مزايا قائمة الحساب:
-  - سجل نشاطي (My Activity) من audit_log
+  - سجل نشاطي (My Activity) من rasid_audit_log
   - إشعارات/تنبيهات (عملياتي الفاشلة + حالة الداتابيز)
-  - الجلسات النشطة + «خروج من كل الأجهزة» (user_sessions + session_version)
+  - الجلسات النشطة + «خروج من كل الأجهزة» (rasid_sessions + session_version)
   - الملف الشخصي (الاسم/الإيميل/الموبايل)
   - عن النظام (الإصدار + تاريخ البناء)
 
@@ -13,7 +13,7 @@ import os
 import uuid
 import datetime
 
-from flask import Blueprint, request, jsonify, session, redirect
+from flask import Blueprint, request, jsonify, session
 
 import config
 import core
@@ -26,7 +26,7 @@ bp_account = Blueprint("account", __name__)
 #   أدوات الجلسات (تُستدعى من auth.login)
 # ════════════════════════════════════════
 def create_session(user_id, ip, user_agent):
-    """يسجّل جلسة جديدة في user_sessions ويرجّع (sid, session_version). best-effort."""
+    """يسجّل جلسة جديدة في rasid_sessions ويرجّع (sid, session_version). best-effort."""
     sid = uuid.uuid4().hex[:32]
     sver = 0
     try:
@@ -35,11 +35,11 @@ def create_session(user_id, ip, user_agent):
         if engine is None:
             return sid, sver
         with engine.begin() as conn:
-            row = conn.execute(text("SELECT session_version FROM app_users WHERE user_id = :id"),
+            row = conn.execute(text("SELECT session_version FROM rasid_users WHERE user_id = :id"),
                                {"id": user_id}).fetchone()
             sver = int(row[0]) if row and row[0] is not None else 0
             conn.execute(text(
-                "INSERT INTO user_sessions (user_id, sid, ip, user_agent) "
+                "INSERT INTO rasid_sessions (user_id, sid, ip, user_agent) "
                 "VALUES (:uid, :sid, :ip, :ua)"
             ), {"uid": user_id, "sid": sid, "ip": ip, "ua": (user_agent or "")[:400]})
     except Exception as e:
@@ -57,7 +57,7 @@ def end_session(sid):
         if engine is None:
             return
         with engine.begin() as conn:
-            conn.execute(text("UPDATE user_sessions SET revoked = 1 WHERE sid = :sid"), {"sid": sid})
+            conn.execute(text("UPDATE rasid_sessions SET revoked = 1 WHERE sid = :sid"), {"sid": sid})
     except Exception as e:
         logger.warning("end_session failed: %s", e)
 
@@ -96,7 +96,7 @@ def _enforce_session_version():
         if engine is None:
             return
         with engine.connect() as conn:
-            row = conn.execute(text("SELECT session_version, idle_exempt FROM app_users WHERE user_id = :id"),
+            row = conn.execute(text("SELECT session_version, idle_exempt FROM rasid_users WHERE user_id = :id"),
                                {"id": session.get("user_id")}).fetchone()
         # (1) المستخدم اتحذف بالكامل من الداتابيز → نبطّل الجلسة فورًا
         if not row:
@@ -153,11 +153,11 @@ def my_activity():
         with engine.connect() as conn:
             rows = conn.execute(text(
                 "SELECT operation, table_name, rows_affected, status, changed_at, ip_address "
-                "FROM audit_log WHERE user_id = :uid OR changed_by = :uname "
+                "FROM rasid_audit_log WHERE user_id = :uid OR changed_by = :uname "
                 "ORDER BY changed_at DESC LIMIT :lim OFFSET :off"
             ), {"uid": uid, "uname": uname, "lim": limit, "off": offset}).fetchall()
             total = conn.execute(text(
-                "SELECT COUNT(*) FROM audit_log WHERE user_id = :uid OR changed_by = :uname"
+                "SELECT COUNT(*) FROM rasid_audit_log WHERE user_id = :uid OR changed_by = :uname"
             ), {"uid": uid, "uname": uname}).scalar() or 0
         items = [{
             "operation": r[0], "table": r[1], "rows": r[2],
@@ -192,7 +192,7 @@ def notifications():
         else:
             with engine.connect() as conn:
                 fails = conn.execute(text(
-                    "SELECT operation, table_name, changed_at FROM audit_log "
+                    "SELECT operation, table_name, changed_at FROM rasid_audit_log "
                     "WHERE (user_id = :uid OR changed_by = :uname) AND status = 'error' "
                     "AND changed_at >= (NOW() - INTERVAL 7 DAY) "
                     "ORDER BY changed_at DESC LIMIT 20"
@@ -232,10 +232,10 @@ def sessions_list():
             return jsonify({"success": False, "message": "لا يوجد اتصال بقاعدة البيانات"}), 503
         with engine.begin() as conn:
             if cur_sid:  # حدّث آخر ظهور للجلسة الحالية
-                conn.execute(text("UPDATE user_sessions SET last_seen = NOW() WHERE sid = :sid"),
+                conn.execute(text("UPDATE rasid_sessions SET last_seen = NOW() WHERE sid = :sid"),
                              {"sid": cur_sid})
             rows = conn.execute(text(
-                "SELECT sid, ip, user_agent, created_at, last_seen FROM user_sessions "
+                "SELECT sid, ip, user_agent, created_at, last_seen FROM rasid_sessions "
                 "WHERE user_id = :uid AND revoked = 0 ORDER BY last_seen DESC LIMIT 50"
             ), {"uid": uid}).fetchall()
         items = [{
@@ -265,12 +265,12 @@ def logout_all():
             return jsonify({"success": False, "message": "لا يوجد اتصال بقاعدة البيانات"}), 503
         with engine.begin() as conn:
             conn.execute(text(
-                "UPDATE app_users SET session_version = session_version + 1 WHERE user_id = :id"
+                "UPDATE rasid_users SET session_version = session_version + 1 WHERE user_id = :id"
             ), {"id": uid})
-            new_ver = conn.execute(text("SELECT session_version FROM app_users WHERE user_id = :id"),
+            new_ver = conn.execute(text("SELECT session_version FROM rasid_users WHERE user_id = :id"),
                                    {"id": uid}).scalar() or 0
             conn.execute(text(
-                "UPDATE user_sessions SET revoked = 1 WHERE user_id = :uid AND sid <> :sid"
+                "UPDATE rasid_sessions SET revoked = 1 WHERE user_id = :uid AND sid <> :sid"
             ), {"uid": uid, "sid": cur_sid or ""})
         session["sver"] = int(new_ver)   # الجلسة الحالية تفضل صالحة
         logger.info("LOGOUT_ALL user=%s new_ver=%s", session.get("username"), new_ver)
@@ -296,7 +296,7 @@ def profile_get():
             return jsonify({"success": False, "message": "لا يوجد اتصال بقاعدة البيانات"}), 503
         with engine.connect() as conn:
             row = conn.execute(text(
-                "SELECT Username, Name, email, phone, permissions FROM app_users WHERE user_id = :id"
+                "SELECT username, name, email, phone, role FROM rasid_users WHERE user_id = :id"
             ), {"id": uid}).fetchone()
         if not row:
             return jsonify({"success": False, "message": "المستخدم غير موجود"}), 404
@@ -333,7 +333,7 @@ def profile_update():
         with engine.begin() as conn:
             core.set_audit_actor(conn, session.get("username"), uid, ip)
             conn.execute(text(
-                "UPDATE app_users SET Name = :n, email = :e, phone = :p WHERE user_id = :id"
+                "UPDATE rasid_users SET name = :n, email = :e, phone = :p WHERE user_id = :id"
             ), {"n": name, "e": email or None, "p": phone or None, "id": uid})
         session["name"] = name
         return jsonify({"success": True, "message": "تم حفظ الملف الشخصي", "name": name}), 200
@@ -361,6 +361,40 @@ def about():
         "version": core.APP_VERSION,
         "build_date": build_date,
         "server_time": core.fmt_dt(datetime.datetime.now()),
-        "support_email": core.IT_SUPPORT_EMAIL,
-        "idle_minutes": 30,
+        "support_email": core.setting("support_email") or "",
+        "idle_minutes": core.IDLE_TIMEOUT_SECONDS // 60,
     }), 200
+
+
+# ════════════════════════════════════════
+#   ملخّص الصفحة الرئيسية (للأدمن): أرقام عامة + آخر النشاط
+# ════════════════════════════════════════
+@bp_account.route("/api/home-stats")
+@limiter.exempt
+def home_stats():
+    if not is_logged_in():
+        return jsonify({"success": False, "message": "غير مصرّح"}), 401
+    if session.get("permissions") != "admin":
+        return jsonify({"success": False, "message": "للأدمن فقط"}), 403
+    try:
+        from sqlalchemy import text
+        engine = config.get_engine()
+        if engine is None:
+            return jsonify({"success": False, "message": "لا يوجد اتصال بقاعدة البيانات"}), 503
+        tables = [t for t in core._db.get_all_tables() if not core.is_system_table(t)]
+        with engine.connect() as conn:
+            users = conn.execute(text("SELECT COUNT(*) FROM rasid_users")).scalar() or 0
+            ops7, failed7 = conn.execute(text(
+                "SELECT COUNT(*), COALESCE(SUM(status = 'fail'), 0) FROM rasid_audit_log "
+                "WHERE source = 'app' AND changed_at >= (NOW() - INTERVAL 7 DAY)")).one()
+            recent = conn.execute(text(
+                "SELECT operation, table_name, changed_by, changed_at FROM rasid_audit_log "
+                "WHERE source = 'app' ORDER BY id DESC LIMIT 10")).fetchall()
+        return jsonify({"success": True,
+                        "stats": {"users": int(users), "tables": len(tables),
+                                  "ops7": int(ops7 or 0), "failed7": int(failed7 or 0)},
+                        "recent": [{"op": r[0], "table": r[1], "by": r[2], "at": core.fmt_dt(r[3])}
+                                   for r in recent]}), 200
+    except Exception as e:
+        logger.error("home_stats error: %s", e)
+        return jsonify({"success": False, "message": "تعذّر تحميل الملخّص"}), 500

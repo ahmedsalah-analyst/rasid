@@ -14,7 +14,7 @@ export const S = {
 // ── الترجمة ──
 export const TRANSLATIONS = {
     en: {
-        subtitle:        "Cost Control System",
+        subtitle:        "Company data & reports",
         userPlaceholder: "Username",
         passPlaceholder: "Password",
         rememberMe:      "Remember me",
@@ -30,14 +30,13 @@ export const TRANSLATIONS = {
         greetAfternoon:  "Good afternoon",
         greetEvening:    "Good evening",
         soonBadge:       "Soon",
-        hsProjects:"Projects", hsActive:"Active", hsContract:"Total Contracts",
-        hsUnderReview:"Under Review", hsCustomers:"Customers", hsSubs:"Subcontractors",
-        hsMillion:"M", hsRecent:"Recent Activity", hsStats:"Key Metrics",
+        hsUsers:"Users", hsTables:"Tables", hsOps7:"Operations (7 days)",
+        hsFailed7:"Failed (7 days)", hsRecent:"Recent Activity", hsStats:"Key Metrics",
         hsIns:"Insert", hsUpd:"Update", hsDel:"Delete", hsEdit:"Edit",
         langBtn:         "عربي",
     },
     ar: {
-        subtitle:        "نظام التحكم في التكاليف",
+        subtitle:        "بيانات الشركة وتقاريرها",
         userPlaceholder: "اسم المستخدم",
         passPlaceholder: "كلمة المرور",
         rememberMe:      "تذكرني",
@@ -53,9 +52,8 @@ export const TRANSLATIONS = {
         greetAfternoon:  "طاب يومك",
         greetEvening:    "مساء الخير",
         soonBadge:       "قريباً",
-        hsProjects:"المشاريع", hsActive:"نشطة", hsContract:"إجمالي العقود",
-        hsUnderReview:"تحت الاعتماد", hsCustomers:"العملاء", hsSubs:"مقاولو الباطن",
-        hsMillion:"م", hsRecent:"آخر النشاط", hsStats:"المؤشرات",
+        hsUsers:"المستخدمين", hsTables:"الجداول", hsOps7:"العمليات (7 أيام)",
+        hsFailed7:"فشلت (7 أيام)", hsRecent:"آخر النشاط", hsStats:"المؤشرات",
         hsIns:"إضافة", hsUpd:"تعديل", hsDel:"حذف", hsEdit:"تعديل ملف",
         langBtn:         "English",
     }
@@ -67,24 +65,16 @@ export const HOME_HELP = {
         title: "التعليمات",
         steps: [
             "هتلاقي أيقونات الأقسام — دوس على أي واحدة عشان تفتحها.",
-            "\"التكاليف\": لوحة مؤشرات ومتابعة تكاليف المشاريع.",
-            "\"إدخال التكاليف\": رفع وتعديل وحذف البيانات في قاعدة البيانات عن طريق رفع ملف الاكسيل.",
-            "\"مقاولات الباطن\": لوحة مؤشرات ومتابعة المقاولين بالتفصيل.",
-            "\"العملاء\": لوحة مؤشرات ومتابعة مستخلصات العملاء بالتفصيل.",
-            "\"الكل\": لوحة مؤشرات ومتابعة العملاء و المقاولين و التكاليف معا في تقرير واحد.",
-            "\"علاقات العملاء\": لوحة بحث عن تفاصيل مقاول او عميل محدد.",
+            "\"إدارة البيانات\": رفع ملفات Excel، وإضافة وتعديل وحذف الصفوف في الجداول المسموحة لك، والتراجع عن عملياتك.",
+            "أيقونات التقارير بيضيفها الأدمن، وكل واحد بيشوف التقارير المسموحة له بس.",
         ],
     },
     en: {
         title: "Help",
         steps: [
             "You'll find the section icons — click any one to open it.",
-            "\"Cost\": dashboard for monitoring project costs and KPIs.",
-            "\"Cost Entry\": upload, update and delete database records via an Excel file.",
-            "\"Sub Contract\": dashboard for monitoring subcontractors in detail.",
-            "\"Customer\": dashboard for monitoring customer invoices in detail.",
-            "\"All\": dashboard combining customers, contractors and costs in one report.",
-            "\"CRM\": search panel for a specific contractor's or customer's details.",
+            "\"Data Manager\": upload Excel files, add, edit and delete rows in the tables you are allowed to use, and undo your own operations.",
+            "Report icons are added by the admin; everyone sees only the reports they are allowed to.",
         ],
     },
 };

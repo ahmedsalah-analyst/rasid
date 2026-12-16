@@ -25,3 +25,9 @@ rasid_test_*/
 
 # local virtual environment
 .venv/
+
+# run-time data when RASID_DATA_DIR is not set (config, secret key, logs, cache)
+instance/
+
+# downloaded tools (MariaDB for tests and the installer) — not part of the source
+.tools/

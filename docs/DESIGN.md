@@ -1,3 +1,5 @@
+> ⚠️ الملف ده بيوصف تصميم نسخة P-Zone القديمة. هيتحدّث لراصد في المرحلة R6.
+
 # Design System Specification: The Submerged Intelligence
 
 ## 1. Overview & Creative North Star

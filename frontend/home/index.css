@@ -163,7 +163,7 @@
             margin: 0;
             overflow: hidden;
         }
-        /* اللوجو يتوسّط في السايدبار (بعد ما نص P-Zone بياخد عرض 0 وبيتلاشى) */
+        /* اللوجو يتوسّط في السايدبار (بعد ما نص اسم الشركة بياخد عرض 0 وبيتلاشى) */
         body.framed .main-header { display: flex; justify-content: center; }
         body.framed .logo-wrapper { gap: 0; justify-content: center; width: 100%; }
         /* .app-container.expanded .logo-img عندها 3 كلاسات في main.css

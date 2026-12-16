@@ -1,5 +1,5 @@
 """
-admin_panel — حزمة صفحة إدارة اليوزرات (app_users).
+admin_panel — حزمة صفحة إدارة اليوزرات (rasid_users).
 
 رابط سرّي (url_prefix = ADMIN_PANEL_SLUG)، معزولة عن نظام تسجيل الدخول العادي،
 ومحمية بباسورد خاص بيها (session key منفصل: admin_authenticated).
