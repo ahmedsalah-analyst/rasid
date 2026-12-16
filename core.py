@@ -77,7 +77,7 @@ REAUTH_WINDOW_SECONDS = int(os.environ.get("REAUTH_WINDOW_SECONDS", 15 * 60))
 SESSION_MAX_SECONDS = int(float(os.environ.get("SESSION_MAX_HOURS", "12")) * 3600)
 # بنثق في X-Forwarded-For بس لو فيه proxy موثوق قدّام راصد بيحطّه بنفسه (RASID_TRUST_PROXY=1)
 TRUST_PROXY_HEADER = os.environ.get("RASID_TRUST_PROXY", "0") == "1"
-APP_VERSION        = os.environ.get("APP_VERSION", "1.0.0")
+from version import __version__ as APP_VERSION  # noqa: E402
 ADMIN_PERMISSIONS  = {"admin", "editor", "viewer"}
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_BYTES = 72   # حد bcrypt: أي حاجة بعده مش بتتحسب (bcrypt 5 بيرفضها)

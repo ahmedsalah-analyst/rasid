@@ -182,6 +182,24 @@ function makeIconButton(iconClass, extraClass, title, dataset) {
     };
 })();
 
+// ── فيه إصدار جديد من راصد؟ (السيرفر بيسأل GitHub مرة كل 12 ساعة) ──
+async function checkUpdate() {
+    try {
+        const d = await (await fetch(`${location.pathname}api/update-check`)).json();
+        const b = $("update-banner");
+        if (!d.success || !d.newer) { b.hidden = true; return; }
+        b.textContent = "";
+        const ar = pzI18n.getLang() === "ar";
+        b.appendChild(document.createTextNode(ar ? `فيه إصدار جديد من راصد: ${d.latest} (الشغّال دلوقتي ${d.current}). `
+                                                 : `A new Rasid version is available: ${d.latest} (running ${d.current}). `));
+        if (d.url && /^https:\/\//.test(d.url)) {
+            const a = document.createElement("a"); a.href = d.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+            a.textContent = ar ? "تفاصيل الإصدار" : "Release notes"; b.appendChild(a);
+        }
+        b.hidden = false;
+    } catch (_) { /* مش مهم */ }
+}
+
 // ── بوابة الدخول / الجلسة ──
 function showPanel() {
     $("login-gate").style.display = "none";
@@ -193,6 +211,7 @@ function showPanel() {
     loadBranding();
     loadReports();
     loadBackups();
+    checkUpdate();
     loadAuditMeta();
     loadAudit(1);
 }

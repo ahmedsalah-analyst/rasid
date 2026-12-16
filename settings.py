@@ -123,6 +123,8 @@ DEFAULTS: dict = {
     "audited_tables": [],            # tables whose every change is recorded by triggers (admin's choice)
     # reports
     "report_links": [],
+    # updates (updates.py) — GitHub "latest release" API of Rasid; empty string turns the check off
+    "update_check_url": "https://api.github.com/repos/ahmedsalah-analyst/rasid/releases/latest",
     # backups (backup.py)
     "backup_scope": "rasid",         # "rasid" = Rasid's own tables only; "all" = the whole (embedded) database
     "backup_auto": True,             # a copy every 24 hours

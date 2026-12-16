@@ -57,3 +57,13 @@ def admin_login():
 def admin_logout():
     session.pop("reauth_at", None)
     return jsonify({"success": True}), 200
+
+
+@bp_admin.route("/api/update-check")
+@limiter.limit("20 per minute")
+@admin_required
+def admin_update_check():
+    """فيه إصدار أحدث من راصد على GitHub؟ (متكاش 12 ساعة)"""
+    import core
+    import updates
+    return jsonify({"success": True, **updates.check(core.APP_VERSION)}), 200
