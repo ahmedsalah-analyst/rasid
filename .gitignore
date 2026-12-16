@@ -22,3 +22,6 @@ _backup_*/
 
 # test runs never leave files behind, but just in case
 rasid_test_*/
+
+# local virtual environment
+.venv/
