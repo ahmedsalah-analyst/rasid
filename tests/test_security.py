@@ -38,12 +38,12 @@ def test_static_route_serves_allowed_extension(client):
 
 
 def test_cost_entry_requires_login(client):
-    res = client.get("/cost-entry/")
+    res = client.get("/data/")
     assert res.status_code == 401
 
 
 def test_cost_entry_serves_page_when_logged_in(auth_client):
-    res = auth_client.get("/cost-entry/")
+    res = auth_client.get("/data/")
     assert res.status_code == 200
     assert b"<html" in res.data.lower()
 
@@ -138,3 +138,8 @@ def test_static_assets_are_exempt_from_rate_limit(client):
     for _ in range(60):
         res = client.get("/img/logo.png")
         assert res.status_code == 200
+
+
+def test_old_data_manager_url_redirects(client):
+    res = client.get("/cost-entry/", follow_redirects=False)
+    assert res.status_code == 301 and res.headers["Location"].endswith("/data/")

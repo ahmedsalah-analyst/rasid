@@ -28,7 +28,7 @@ def _login(page, srv):
 
 def _open_cost_entry(page, srv):
     _login(page, srv)
-    page.goto(srv["url"] + "/cost-entry/", wait_until="domcontentloaded")
+    page.goto(srv["url"] + "/data/", wait_until="domcontentloaded")
     # تحميل الجداول = إثبات إن سلسلة الإقلاع (main→core→upload→ceLoadTables) اشتغلت
     assert _poll(page, "() => { const s = document.getElementById('ce-table'); return !!s && s.options.length > 1; }", 10000), \
         "قائمة الجداول ماتملتش — الإقلاع (main.js) اتكسر؟"

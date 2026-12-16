@@ -11,7 +11,7 @@ import pytest
     ("post", "/api/insert"),
     ("post", "/api/update"),
     ("post", "/api/delete"),
-    ("get", "/cost-entry/"),
+    ("get", "/data/"),
 ])
 def test_protected_endpoints_require_login(client, method, path):
     res = getattr(client, method)(path, json={} if method == "post" else None)
@@ -28,7 +28,7 @@ def test_me_when_logged_in(auth_client):
 
 def test_workspace_has_only_generic_items(auth_client):
     items = auth_client.get("/api/workspace").get_json()["items"]
-    assert [i["url"] for i in items] == ["/cost-entry/"]
+    assert [i["url"] for i in items] == ["/data/"]
 
 
 def test_workspace_returns_cost_entry_link(auth_client):
@@ -36,7 +36,7 @@ def test_workspace_returns_cost_entry_link(auth_client):
     assert res.status_code == 200
     items = res.get_json()["items"]
     cost_entry_item = next(i for i in items if i["label"] == "Data Manager")
-    assert cost_entry_item["url"] == "/cost-entry/"
+    assert cost_entry_item["url"] == "/data/"
     assert cost_entry_item["ready"] is True
 
 

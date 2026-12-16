@@ -42,7 +42,7 @@ def test_login_shows_workspace(page, live_server):
 # ── i18n + تثبيت زر اللغة (Cost Entry) ────────────────────────
 def test_cost_entry_i18n_and_pinned_button(page, live_server):
     _login(page, live_server)
-    page.goto(live_server["url"] + "/cost-entry/", wait_until="domcontentloaded")
+    page.goto(live_server["url"] + "/data/", wait_until="domcontentloaded")
     page.evaluate("localStorage.setItem('pz_lang','en')")
     page.reload(wait_until="domcontentloaded")
     page.wait_for_timeout(700)
@@ -66,7 +66,7 @@ def test_cost_entry_i18n_and_pinned_button(page, live_server):
 # ── pz-select: الفلتر الموحّد بالبحث يشتغل ويحدّث الـ<select> الأصلي ──
 def test_pz_select_opens_and_updates_native(page, live_server):
     _login(page, live_server)
-    page.goto(live_server["url"] + "/cost-entry/", wait_until="domcontentloaded")
+    page.goto(live_server["url"] + "/data/", wait_until="domcontentloaded")
     page.wait_for_timeout(800)
     # لازم يكون حوّل الـselect لـpz-select
     assert page.evaluate("!!document.querySelector('.pz-select .pz-sel-btn')")
@@ -99,7 +99,7 @@ def test_pz_select_opens_and_updates_native(page, live_server):
 # ── مودال التأكيد المخصّص (مش رسالة المتصفح) ───────────────────
 def test_confirm_modal_is_custom_not_native(page, live_server):
     _login(page, live_server)
-    page.goto(live_server["url"] + "/cost-entry/", wait_until="domcontentloaded")
+    page.goto(live_server["url"] + "/data/", wait_until="domcontentloaded")
     page.wait_for_timeout(500)
     page.evaluate("window.__c = pzConfirm({op:'delete', table:'x', sheet:'y'}); 0")
     page.wait_for_timeout(300)

@@ -185,7 +185,7 @@ def export_header_color() -> str:
 # ── عناصر الـ Workspace (على السيرفر عشان محدش يشوفها إلا لو مسجّل دخول) ──
 def workspace_items() -> list:
     items = [{"label": "Data Manager", "label_ar": "إدارة البيانات", "icon": "fa-solid fa-database",
-              "url": "/cost-entry/", "ready": True}]
+              "url": "/data/", "ready": True}]
     # روابط التقارير اللي الأدمن ضافها (عرضها وصلاحياتها بالكامل في R4)
     for link in (setting("report_links") or []):
         if isinstance(link, dict) and link.get("url"):

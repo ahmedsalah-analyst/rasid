@@ -102,20 +102,30 @@ def pwa_service_worker():
     return resp
 
 
-@bp_pages.route("/cost-entry/")
+# إدارة البيانات — /data/ (الشرطة "/" في الآخر عشان الروابط النسبية لـ js/ و css/ تتحل صح)
+@bp_pages.route("/data/")
 @limiter.exempt
-def cost_entry_page():
+def data_manager_page():
     if not is_logged_in():
         return jsonify({"message": "غير مصرّح"}), 401
     return render_versioned_page(COST_ENTRY_DIR, "code.html")
 
 
-@bp_pages.route("/cost-entry/<path:filename>")
+@bp_pages.route("/data/<path:filename>")
 @limiter.exempt
-def cost_entry_assets(filename):
+def data_manager_assets(filename):
     if not is_logged_in():
         return jsonify({"message": "غير مصرّح"}), 401
     return send_from_directory(COST_ENTRY_DIR, filename)
+
+
+# الرابط القديم (/cost-entry/) — تحويل دائم للجديد عشان الـbookmarks والتطبيقات المثبّتة
+@bp_pages.route("/cost-entry/")
+@bp_pages.route("/cost-entry/<path:filename>")
+@limiter.exempt
+def old_data_manager_url(filename=""):
+    from flask import redirect
+    return redirect("/data/" + filename, code=301)
 
 
 # الأصول العامة تحت frontend/ (روابط ثابتة /shared /img /vendor /home)

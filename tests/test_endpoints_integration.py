@@ -85,7 +85,7 @@ def test_reference_rejects_non_reference_table(auth_client):
 
 def test_workspace_is_generic(auth_client):
     urls = [i["url"] for i in auth_client.get("/api/workspace").get_json()["items"]]
-    assert urls == ["/cost-entry/"]
+    assert urls == ["/data/"]
 
 
 def test_system_table_check():

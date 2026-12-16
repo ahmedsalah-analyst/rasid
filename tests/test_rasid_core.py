@@ -187,5 +187,5 @@ def test_identity_assets_exist(client, path):
 
 
 def test_data_manager_page_renders(auth_client):
-    res = auth_client.get("/cost-entry/")
+    res = auth_client.get("/data/")
     assert res.status_code == 200 and b"<html" in res.data.lower()
