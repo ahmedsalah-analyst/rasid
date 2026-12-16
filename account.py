@@ -10,6 +10,7 @@ account.py — مزايا قائمة الحساب:
 وفحص session_version بيـ«يفشل مفتوح» (ما يقفلش حد بالغلط).
 """
 import os
+import sys
 import time
 import uuid
 import datetime
@@ -374,7 +375,8 @@ def about():
         return jsonify({"success": False, "message": "غير مصرّح"}), 401
     build_date = None
     try:
-        mtime = os.path.getmtime(os.path.join(core.BASE_DIR, "core.py"))
+        built = sys.executable if getattr(sys, "frozen", False) else os.path.join(core.BASE_DIR, "core.py")
+        mtime = os.path.getmtime(built)
         build_date = core.fmt_date(datetime.datetime.fromtimestamp(mtime))
     except Exception:
         pass

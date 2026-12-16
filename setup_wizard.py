@@ -17,6 +17,7 @@ import secrets
 from flask import Blueprint, jsonify, redirect, request
 
 import core
+import access
 import settings
 
 bp_setup = Blueprint("setup", __name__, url_prefix="/setup")
@@ -255,14 +256,17 @@ def setup_finish():
     if not admins:
         return jsonify({"success": False, "message": "اعمل حساب الأدمن الأول"}), 400
     lang = data.get("lang") if data.get("lang") in ("ar", "en") else "ar"
-    mode = data.get("access_mode") if data.get("access_mode") in ("local", "tailscale", "certificate") else "local"
+    mode = data.get("access_mode") if data.get("access_mode") in access.MODES else "local"
+    cert = key = ""
+    if mode == "certificate":
+        cert, key = str(data.get("tls_cert_file") or "").strip(), str(data.get("tls_key_file") or "").strip()
+        problem = access.check_tls_files(cert, key)      # checked as the account Rasid runs under
+        if problem:
+            return jsonify({"success": False, "message": problem}), 400
     with engine.begin() as conn:
         settings.set("default_lang", lang, conn=conn)
         settings.set("access_mode", mode, conn=conn)
         if mode == "certificate":
-            cert, key = str(data.get("tls_cert_file") or "").strip(), str(data.get("tls_key_file") or "").strip()
-            if not cert or not key:
-                return jsonify({"success": False, "message": "اكتب مكان ملف الشهادة والمفتاح"}), 400
             settings.set("tls_cert_file", cert, conn=conn)
             settings.set("tls_key_file", key, conn=conn)
         for k in ("brand_name_ar", "brand_name_en"):
@@ -272,12 +276,16 @@ def setup_finish():
         color = str(data.get("color_primary") or "")
         if len(color) == 7 and color.startswith("#"):
             settings.set("color_primary", color.upper(), conn=conn)
-    settings.update_config(setup_done=True)
+    settings.update_config(setup_done=True, access_mode=mode, tls_cert_file=cert, tls_key_file=key)
     try:
         settings.data_path("setup_token").unlink()
     except OSError:
         pass
     core.logger.info("RASID SETUP finished (access=%s)", mode)
-    resp = jsonify({"success": True})
+    new_plan = access.plan()
+    running = access.running_signature()
+    restarting = bool(running) and running != access.signature(new_plan) and access.request_restart()
+    resp = jsonify({"success": True, "restarting": restarting,
+                    "next_url": access.url(new_plan) if restarting else "/"})
     resp.delete_cookie(_COOKIE, path="/setup")
     return resp, 200

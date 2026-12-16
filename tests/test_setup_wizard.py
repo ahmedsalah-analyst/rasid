@@ -104,6 +104,43 @@ def test_certificate_access_needs_both_files(app, fresh_install):
     assert res.status_code == 400 and not settings.setup_done()
 
 
+def test_certificate_files_are_checked_before_anything_is_saved(app, fresh_install):
+    c = _enter(app.test_client())
+    c.post("/setup/api/save-db", json=_db_body(fresh_install))
+    c.post("/setup/api/admin", json={"username": "boss", "password": "Boss-Pass-123!", "confirm": "Boss-Pass-123!"})
+    res = c.post("/setup/api/finish", json={"lang": "en", "access_mode": "certificate",
+                                            "tls_cert_file": "C:/nope/c.pem", "tls_key_file": "C:/nope/k.pem"})
+    assert res.status_code == 400 and "مش موجود" in res.get_json()["message"]
+    settings.invalidate()
+    assert settings.get("default_lang") == "ar" and settings.get("access_mode") == "local"
+    assert not settings.setup_done()
+
+
+def test_finish_restarts_the_service_when_the_address_changes(app, fresh_install, monkeypatch):
+    import access
+    restarts = []
+    monkeypatch.setattr(access, "request_restart", lambda delay=1.5: restarts.append(delay) or True)
+    # the service was started in "this computer only" mode
+    monkeypatch.setenv("RASID_ACCESS_RUNNING", access.signature(access.plan({})))
+    c = _enter(app.test_client())
+    c.post("/setup/api/save-db", json=_db_body(fresh_install))
+    c.post("/setup/api/admin", json={"username": "boss", "password": "Boss-Pass-123!", "confirm": "Boss-Pass-123!"})
+    d = c.post("/setup/api/finish", json={"access_mode": "tailscale"}).get_json()
+    assert d["success"] and d["restarting"] is True and d["next_url"] == "http://127.0.0.1:5000/"
+    assert restarts and json.loads(settings.CONFIG_FILE.read_text(encoding="utf-8"))["access_mode"] == "tailscale"
+
+
+def test_finish_keeps_running_when_nothing_changes(app, fresh_install, monkeypatch):
+    import access
+    monkeypatch.setattr(access, "request_restart", lambda delay=1.5: pytest.fail("no restart expected"))
+    monkeypatch.setenv("RASID_ACCESS_RUNNING", access.signature(access.plan({})))
+    c = _enter(app.test_client())
+    c.post("/setup/api/save-db", json=_db_body(fresh_install))
+    c.post("/setup/api/admin", json={"username": "boss", "password": "Boss-Pass-123!", "confirm": "Boss-Pass-123!"})
+    d = c.post("/setup/api/finish", json={"access_mode": "local"}).get_json()
+    assert d["success"] and d["restarting"] is False and d["next_url"] == "/"
+
+
 def test_finish_needs_an_admin(app, fresh_install):
     c = _enter(app.test_client())
     c.post("/setup/api/save-db", json=_db_body(fresh_install))

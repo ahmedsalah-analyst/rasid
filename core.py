@@ -129,6 +129,8 @@ def restrict_file_perms(path):
         if not os.path.exists(path):
             return
         if os.name == "nt":
+            if os.environ.get("RASID_SERVICE") == "1":
+                return      # the installer already locked the data folder; USERNAME is unreliable for service accounts
             import subprocess
             import getpass
             user = os.environ.get("USERNAME") or getpass.getuser()

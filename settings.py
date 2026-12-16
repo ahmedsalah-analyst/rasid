@@ -14,13 +14,15 @@ Two layers:
    Every key has a default below, so an empty table behaves like a fresh install.
 
 The data directory holds everything that changes at run time (config, secret key,
-logs, uploads, caches). It is RASID_DATA_DIR, or ./instance next to the code.
+logs, uploads, caches). It is RASID_DATA_DIR, or %ProgramData%/Rasid for the installed
+program (rasid.exe), or ./instance next to the code when running from source.
 """
 from __future__ import annotations
 
 import json
 import logging
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -29,7 +31,15 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = Path(os.environ.get("RASID_DATA_DIR") or (BASE_DIR / "instance")).resolve()
+
+
+def _default_data_dir() -> Path:
+    if getattr(sys, "frozen", False):            # the installed rasid.exe
+        return Path(os.environ.get("ProgramData") or r"C:\ProgramData") / "Rasid"
+    return BASE_DIR / "instance"
+
+
+DATA_DIR = Path(os.environ.get("RASID_DATA_DIR") or _default_data_dir()).resolve()
 
 SETTINGS_TABLE = "rasid_settings"
 

@@ -19,7 +19,7 @@
               acCertFile: "مكان ملف الشهادة (PEM)", acKeyFile: "مكان ملف المفتاح (PEM)",
               s6: "ملخص", back: "رجوع", next: "التالي", finish: "تشغيل راصد", steps: ["اللغة", "القاعدة", "الأدمن", "الهوية", "الوصول", "ملخص"],
               testing: "بنجرّب الاتصال…", saving: "بنحفظ…", sumLang: "اللغة", sumDb: "القاعدة", sumAdmin: "الأدمن",
-              sumBrand: "الشركة", sumAccess: "الوصول", embeddedName: "القاعدة المدمجة", done: "خلصنا! بنفتح صفحة الدخول…",
+              sumBrand: "الشركة", sumAccess: "الوصول", embeddedName: "القاعدة المدمجة", done: "خلصنا! بنفتح صفحة الدخول…", restarting: "خلصنا! راصد بيعيد تشغيل نفسه على العنوان الجديد، استنى ثواني…",
               acNames: { local: "الجهاز ده بس", tailscale: "Tailscale", certificate: "شهادة الشركة" } },
         en: { title: "Rasid setup", subtitle: "A few steps and Rasid is ready for your company.", s1: "Interface language",
               s1hint: "This is the default for all employees; each person can change it for themselves later.",
@@ -37,7 +37,7 @@
               acCertFile: "Certificate file (PEM)", acKeyFile: "Key file (PEM)",
               s6: "Summary", back: "Back", next: "Next", finish: "Start Rasid", steps: ["Language", "Database", "Admin", "Identity", "Access", "Summary"],
               testing: "Testing the connection…", saving: "Saving…", sumLang: "Language", sumDb: "Database", sumAdmin: "Admin",
-              sumBrand: "Company", sumAccess: "Access", embeddedName: "Embedded database", done: "Done! Opening the sign-in page…",
+              sumBrand: "Company", sumAccess: "Access", embeddedName: "Embedded database", done: "Done! Opening the sign-in page…", restarting: "Done! Rasid is restarting on the new address, wait a few seconds…",
               acNames: { local: "This computer only", tailscale: "Tailscale", certificate: "Company certificate" } }
     };
     function lang() { var r = document.querySelector("input[name=lang]:checked"); return r ? r.value : "ar"; }
@@ -108,8 +108,22 @@
                                                tls_cert_file: $("ac-cert-file").value.trim(), tls_key_file: $("ac-key-file").value.trim() }).then(function (d) {
                 if (!d.success) { msg("fin-msg", d.message, "err"); return false; }
                 try { localStorage.setItem("pz_lang", lang()); } catch (e) {}
-                msg("fin-msg", t("done"), "ok");
-                setTimeout(function () { location.href = "/"; }, 1200);
+                var next = d.next_url || "/";
+                if (!d.restarting) { msg("fin-msg", t("done"), "ok"); setTimeout(function () { location.href = next; }, 1200); return false; }
+                // راصد بيعيد تشغيل نفسه على العنوان الجديد — نستنى لحد ما يرجع
+                msg("fin-msg", t("restarting") + "\n" + next, "ok");
+                if (next.charAt(0) !== "/" && next.indexOf(location.origin + "/") !== 0) {
+                    setTimeout(function () { location.href = next; }, 8000);
+                    return false;
+                }
+                var tries = 0;
+                (function wait() {
+                    setTimeout(function () {
+                        fetch("/api/version", { cache: "no-store" }).then(function (r) {
+                            if (r.ok) location.href = next; else if (++tries < 40) wait();
+                        }).catch(function () { if (++tries < 40) wait(); });
+                    }, tries === 0 ? 4000 : 1500);   // أول مرة: نستنى لحد ما القديم يقفل
+                })();
                 return false;
             });
         }
