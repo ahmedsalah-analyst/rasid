@@ -29,3 +29,10 @@ instance/
 
 # downloaded tools (MariaDB for tests and the installer) — not part of the source
 .tools/
+
+# screenshots from the development walk-throughs (R6 picks the ones for the README)
+docs/screenshots/
+
+# installer build output (python installer/build.py)
+build/
+dist/

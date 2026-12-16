@@ -9,3 +9,4 @@
 *.woff2 binary
 *.ttf binary
 *.zip binary
+*.iss text eol=crlf

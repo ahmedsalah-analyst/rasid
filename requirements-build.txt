@@ -1,0 +1,4 @@
+# Building the Windows installer (python installer/build.py). Inno Setup 6 is installed separately.
+-r requirements.txt
+pyinstaller==6.17.0
+Pillow==12.0.0

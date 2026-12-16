@@ -12,7 +12,8 @@ Flask + waitress، وفرونت-إند HTML/CSS/JS عادي (شِل رئيسي +
 | المهمة | الأمر |
 |--------|-------|
 | تطوير محلي (auto-reload) | `python app.py` — 127.0.0.1:5000 |
-| إنتاج | `python serve.py` — waitress |
+| إنتاج | `python serve.py` — waitress (أو cheroot+TLS في وضع الشهادة) |
+| المثبّت | `python installeruild.py` → `dist\Rasid-Setup-<version>.exe` (شوف `installer/README.md`) |
 | الاختبارات | `pytest` (بتشغّل MySQL/MariaDB مؤقت على الجهاز — شوف `tests/README.md`) |
 | جداول راصد | `python migrate.py status` / `up` (بتتطبّق تلقائياً عند التشغيل) |
 | أول أدمن | `python migrate.py create-admin <name>` |
@@ -31,7 +32,10 @@ backup.py       نسخ احتياطي/استرجاع (جداول راصد، أو
 updates.py      «فيه إصدار جديد؟» من GitHub Releases   version.py  رقم الإصدار
 config.py       التحقق من الدخول وقفل الحساب
 core.py         الأساس المشترك: الثوابت، limiter، الصلاحيات، decorators، الأمان، الهوية
-app.py          الـ application factory     serve.py   تشغيل الإنتاج
+app.py          الـ application factory     serve.py   تشغيل الإنتاج حسب وضع الوصول
+access.py       أوضاع الوصول (local / tailscale / certificate) — العنوان والمنفذ وHTTPS وإعادة التشغيل
+rasid_cli.py    نقطة دخول rasid.exe          win_install.py خطوات المثبّت (خدمات، صلاحيات، MariaDB، فايروول)
+installer/      rasid.spec (PyInstaller) + rasid.iss (Inno Setup) + build.py
 auth.py         دخول/خروج/حالة               account.py الحساب + ملخّص الأدمن
 data_entry/     إدارة البيانات (/data/)      admin_panel/ لوحة الأدمن (/admin/): مستخدمين، تقارير،
                                              هوية، حماية البيانات، نسخ احتياطي، سجل
@@ -50,10 +54,12 @@ tools/          make_icon.py (أيقونة راصد الافتراضية)
   الحذف القابل للاسترجاع)، وبعد نسخة احتياطية وتأكيد.
 - **مفيش أسماء جداول أو بيانات لشركة معيّنة في الكود.** `tests/test_rasid_core.py` بيتأكد من ده.
 - **التعليقات في الكود بالعربي** — امشي على نفس الأسلوب.
+- **المثبّت ما يمسحش بيانات أبداً:** لو فيه مجلد MariaDB قديم من غير سجل، بيقف ويطلب نقله.
 
 ## متغيرات البيئة
 
-`RASID_DATA_DIR` — مجلد البيانات (config.json، .secret_key، logs، cache)
+`RASID_DATA_DIR` — مجلد البيانات (config.json، .secret_key، logs، cache) — rasid.exe: C:\ProgramData\Rasid
+`RASID_SERVICE=1` — شغّال كخدمة ويندوز (بيخرج بكود 75 عشان الخدمة تعيد تشغيله لما وضع الوصول يتغيّر)
 `RASID_DB_HOST/PORT/NAME/USER/PASSWORD` — الاتصال بالقاعدة (بتغلب config.json)
 `FLASK_SECRET_KEY` · `FLASK_HTTPS=1` (كوكي آمن، لازم مع HTTPS)
 `RASID_TRUST_PROXY=1` — بس لو فيه proxy موثوق قدّام راصد بيضيف X-Forwarded-For بنفسه
