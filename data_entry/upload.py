@@ -81,12 +81,12 @@ def db_check():
         return _ce_error(err)
     try:
         match, messages = _db.compare_table_columns(table, sheet, df, with_debug=True)
-        pk      = _db.get_primary_key(table)
-        pk_cols = [str(c).strip().lower() for c in df.columns]
-        pk_found = bool(pk and pk.lower() in pk_cols)
+        pk = _db.get_primary_key_columns(table)
+        file_cols = {str(c).strip().lower() for c in df.columns}
+        pk_found = bool(pk) and all(c.lower() in file_cols for c in pk)
         return jsonify({
             "success": True, "match": match, "messages": messages,
-            "pk": pk, "pk_found": pk_found,
+            "pk": " + ".join(pk) if pk else None, "pk_cols": pk, "pk_found": pk_found,
         }), 200
     except Exception as e:
         return _ce_error(str(e))

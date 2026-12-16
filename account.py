@@ -193,7 +193,7 @@ def notifications():
             with engine.connect() as conn:
                 fails = conn.execute(text(
                     "SELECT operation, table_name, changed_at FROM rasid_audit_log "
-                    "WHERE (user_id = :uid OR changed_by = :uname) AND status = 'error' "
+                    "WHERE (user_id = :uid OR changed_by = :uname) AND status = 'fail' "
                     "AND changed_at >= (NOW() - INTERVAL 7 DAY) "
                     "ORDER BY changed_at DESC LIMIT 20"
                 ), {"uid": uid, "uname": uname}).fetchall()

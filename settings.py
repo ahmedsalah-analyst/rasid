@@ -115,6 +115,7 @@ DEFAULTS: dict = {
     "hidden_tables": [],             # never offered to users (e.g. calendar/dimension tables)
     "reference_tables": None,        # None = detect from foreign keys; or an explicit list
     "lookup_overrides": {},          # {"table.column": {"table": ..., "id": ..., "label": ...}} or null to disable
+    "audited_tables": [],            # tables whose every change is recorded by triggers (admin's choice)
     # reports
     "report_links": [],
 }

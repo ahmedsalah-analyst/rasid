@@ -324,3 +324,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .trash-bar { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
 .trash-bar #restore-selected { flex-shrink: 0; }
 #restore-count { font-variant-numeric: tabular-nums; }
+
+/* حماية البيانات: شارة الحالة */
+.perm-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; }
+.perm-badge.perm-editor { background: rgba(16, 185, 129, .15); color: #059669; }
+.perm-badge.perm-viewer { background: rgba(148, 163, 184, .18); color: var(--text-muted); }
+#prot-table td input[type="checkbox"] { width: auto; vertical-align: middle; }

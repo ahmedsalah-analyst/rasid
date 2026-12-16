@@ -612,3 +612,6 @@
         #ce-grid tbody tr:hover td:not(.rownum) { background: rgba(47,155,224,.06); }
         /* سلة المحذوفات: شريط زر «استرجاع المحدد» */
         .rev-trash-bar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+
+/* صف رُفض تعديله لأن حد تاني عدّله قبلنا */
+.te-table tr.te-conflict td { background: rgba(220, 38, 38, .12); }

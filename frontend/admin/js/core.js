@@ -28,6 +28,8 @@ const ADMIN_I18N = {
         prev: "السابق", next: "التالي",
         pwModalTitle: "تغيير الباسورد لـ", newPwPh: "الباسورد الجديد", cancel: "إلغاء", save: "حفظ",
         tablesModalTitle: "الجداول المسموحة لـ", tablesPh: "مثال: المنتجات, العملاء",
+        protTitle: "حماية البيانات", protTable: "الجدول", protSoft: "الحذف القابل للاسترجاع", protAudit: "سجل التعديلات",
+        protHint: "الحذف القابل للاسترجاع بيضيف عمود is_deleted للجدول بعد نسخة احتياطية كاملة. سجل التعديلات بيحفظ كل تغيير بقيمه القديمة والجديدة.",
         trashTitle: "سلة المحذوفات (استرجاع)", trashTable: "الجدول", trashKey: "المفتاح",
         trashDesc: "الوصف", trashEmpty: "مفيش صفوف محذوفة", restore: "استرجاع",
         restored: "تم الاسترجاع", restoreConfirm: "تأكيد استرجاع الصف ده؟", deletedCount: (n) => `${n} محذوف`,
@@ -62,6 +64,8 @@ const ADMIN_I18N = {
         prev: "Previous", next: "Next",
         pwModalTitle: "Change password for", newPwPh: "New password", cancel: "Cancel", save: "Save",
         tablesModalTitle: "Allowed tables for", tablesPh: "e.g. products, customers",
+        protTitle: "Data protection", protTable: "Table", protSoft: "Recoverable delete", protAudit: "Change log",
+        protHint: "Recoverable delete adds an is_deleted column to the table after a full backup copy. The change log keeps every change with its old and new values.",
         trashTitle: "Trash (restore)", trashTable: "Table", trashKey: "Key",
         trashDesc: "Description", trashEmpty: "No deleted rows", restore: "Restore",
         restored: "Restored", restoreConfirm: "Restore this row?", deletedCount: (n) => `${n} deleted`,
@@ -88,7 +92,7 @@ document.querySelectorAll(".admin-lang-btn").forEach(btn => btn.addEventListener
 }));
 function adminOnLangChange() {
     // نعيد رسم الأجزاء الديناميكية باللغة الجديدة (لو اللوحة ظاهرة)
-    if ($("panel").style.display === "block") { loadUsers(); loadAvailableTables(); loadAudit(auditPage || 1); }
+    if ($("panel").style.display === "block") { loadUsers(); loadAvailableTables(); loadProtection(); loadAudit(auditPage || 1); }
 }
 
 function showNotif(msg, type = "ok") { pzToast(msg, type); }   // موحّد (pz-toast)
@@ -132,6 +136,7 @@ function showPanel() {
     loadUsers();
     loadAvailableTables();
     loadDeletedTables();
+    loadProtection();
     loadAuditMeta();
     loadAudit(1);
 }

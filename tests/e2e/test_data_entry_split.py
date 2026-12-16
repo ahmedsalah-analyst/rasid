@@ -20,7 +20,7 @@ def _poll(page, expr, timeout_ms=10000, step=200):
 
 def _login(page, srv):
     page.goto(srv["url"] + "/", wait_until="domcontentloaded")
-    page.fill("#username", srv["admin_user"])
+    page.fill("#username", srv["next_admin"]())
     page.fill("#password", srv["admin_pass"])
     page.click("#login-btn")
     page.wait_for_timeout(1500)

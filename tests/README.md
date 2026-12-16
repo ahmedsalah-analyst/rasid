@@ -12,7 +12,8 @@ pytest
   `set RASID_TEST_DB=mariadb` و`set RASID_MARIADBD=<مسار mariadbd.exe>`
   (النسخة المستخدمة محفوظة في `.tools/mariadb-11.4.5-winx64/bin/mariadbd.exe` — مش جزء من المستودع).
 - لو `mysqld.exe` مش في مكانه الافتراضي (`C:\Program Files\MySQL\MySQL Server 8.0\bin`)، حدّد مكانه بـ `RASID_MYSQLD`.
-- اختبارات المتصفح: `set E2E=1` ثم `pytest tests/e2e` (محتاجة `playwright`).
+- اختبارات المتصفح: `set E2E=1` ثم `pytest tests/e2e`. بتستخدم Edge المثبّت على ويندوز (مش محتاجة تنزيل متصفح)؛
+  لمتصفح تاني: `set RASID_E2E_BROWSER=chrome`. ولحفظ صور الشاشة: `set RASID_E2E_SHOTS=<مجلد>`.
 
 ملفات الأساس:
 - `tests/_dbserver.py`: تشغيل وإيقاف السيرفر المؤقت.

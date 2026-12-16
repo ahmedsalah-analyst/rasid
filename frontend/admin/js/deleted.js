@@ -12,8 +12,10 @@ function _delVisibleRows() {
 function _delSelectedPks() {
     return _delVisibleRows()
         .filter(r => { const c = r.querySelector(".pz-ck-row"); return c && c.checked; })
-        .map(r => r.dataset.pk);
+        .map(r => JSON.parse(r.dataset.pk));   // المفتاح الكامل (قيمة أو {عمود: قيمة})
 }
+// المفتاح للعرض: القيمة نفسها، أو قيم المفتاح المركّب مفصولة بـ /
+function _delKeyLabel(k) { return (k && typeof k === "object") ? Object.values(k).join(" / ") : String(k); }
 function _delUpdateBtn() {
     const n = _delSelectedPks().length;
     const btn = $("restore-selected"), cnt = $("restore-count");
@@ -52,8 +54,8 @@ async function loadDeleted(table, q) {
         // لو في بحث ومفيش نتائج، نعتمد على التلميح بدل رسالة «مفيش محذوفات» العامة
         empty.classList.toggle("hidden", items.length > 0 || !!q);
         // صف بـdata-pk فقط — عمود التحديد بيضيفه pz-table تلقائيًا (data-checkbox + MutationObserver)
-        tb.innerHTML = items.map(it => `<tr data-pk="${_attr(String(it.pk))}">
-            <td>${_esc(it.pk)}</td>
+        tb.innerHTML = items.map(it => `<tr data-pk="${_attr(JSON.stringify(it.pk))}">
+            <td>${_esc(_delKeyLabel(it.pk))}</td>
             <td>${_esc(it.label || "")}</td>
         </tr>`).join("");
         if (hint) {

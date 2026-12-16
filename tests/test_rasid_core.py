@@ -63,7 +63,7 @@ def _tables(engine):
 
 def test_fresh_database_gets_rasid_tables_and_nothing_else(scratch_db):
     engine, _root, _name = scratch_db
-    assert migrate.upgrade(engine, log=lambda m: None) == ["0001_core"]
+    assert migrate.upgrade(engine, log=lambda m: None) == ["0001_core", "0002_undo_of"]
     assert _tables(engine) == {"rasid_users", "rasid_sessions", "rasid_audit_log", "rasid_settings",
                                "rasid_schema_migrations"}
     assert migrate.upgrade(engine, log=lambda m: None) == []          # second start: nothing to do

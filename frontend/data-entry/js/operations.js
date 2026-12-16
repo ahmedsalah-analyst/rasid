@@ -47,7 +47,8 @@ async function ceRun(endpoint, opts) {
     ceProgShow(preview ? "جاري المعاينة…" : "جاري المعالجة…");
 
     try {
-        const res = await pzPostJSON(endpoint, { table: $("ce-table").value, sheet: $("ce-sheet").value, mapping: S.mapping });
+        const res = await pzPostJSON(endpoint, { table: $("ce-table").value, sheet: $("ce-sheet").value,
+                                                 mapping: S.mapping, mode: opts.mode || "all" });
         if (res.status === 401) { window.location.href = "/"; return; }
         const data = await res.json();
         if (!preview) ceClearLog();
@@ -67,6 +68,19 @@ async function ceRun(endpoint, opts) {
         // في المعاينة: مفيش توست نجاح (عشان مايتلغبطش مع نتيجة الفحص). الخطأ بس يظهر.
         if (preview) { if (!data.success) showNotif(data.message || "المعاينة لقت مشكلة", "error"); }
         else showNotif(data.message || (data.success ? "تمت العملية بنجاح" : "فشلت العملية"), data.success ? "ok" : "error");
+        // «الكل أو لا شيء» رفض الملف بسبب صفوف فيها مشاكل → نسأل صراحةً لو عايز يحفظ السليم بس
+        if (!preview && (opts.mode || "all") === "all" && !data.success && n === 0
+                && Array.isArray(data.failed_rows) && data.failed_rows.length && data.total > data.failed_rows.length) {
+            ceUnlock();
+            const good = data.total - data.failed_rows.length;
+            const again = await pzConfirm({ titleAr: "الصفوف السليمة بس؟", titleEn: "Valid rows only?",
+                messageAr: `مفيش حاجة اتحفظت. ${data.failed_rows.length} صف فيهم مشاكل (اتنزّلوا في ملف بأسبابهم).
+تحب تحفظ الـ ${good} صف السليمين بس، وتصلّح الباقي وترفعه بعدين؟`,
+                messageEn: `Nothing was saved. ${data.failed_rows.length} rows have problems (downloaded with reasons).
+Save only the ${good} valid rows and fix the rest later?`,
+                confirmText: (window.pzI18n && pzI18n.getLang && pzI18n.getLang() === "en") ? "Save valid rows" : "احفظ السليم بس" });
+            if (again) { await ceRun(endpoint, { mode: "valid_only" }); return; }
+        }
     } catch (err) {
         ceLog("❌ Connection error: " + err.message, "error");
         ceProgDone("خطأ");

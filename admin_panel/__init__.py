@@ -13,4 +13,4 @@ from core import ADMIN_PANEL_SLUG
 bp_admin = Blueprint("admin", __name__, url_prefix=f"/{ADMIN_PANEL_SLUG}")
 
 # استيراد الموديولات يسجّل الـroutes على bp_admin
-from . import auth, users, audit, trash  # noqa: E402,F401
+from . import auth, users, audit, trash, protection  # noqa: E402,F401

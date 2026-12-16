@@ -115,6 +115,12 @@ def pytest_sessionfinish(session, exitstatus):
     except Exception:
         pass
     SERVER.stop()
+    # ملف اللوج لسه مفتوح (ويندوز مش بيسمح بمسح ملف مفتوح) — نقفله الأول
+    import logging
+    for h in list(logging.getLogger().handlers):
+        if getattr(h, "baseFilename", "").startswith(_DATA_DIR):
+            logging.getLogger().removeHandler(h)
+            h.close()
     shutil.rmtree(_DATA_DIR, ignore_errors=True)
 
 

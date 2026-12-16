@@ -123,7 +123,7 @@ def _audit_table_exists(conn):
 
 
 def soft_delete_tables():
-    """{table: {"pk": ..., "label": ...}} لكل جدول شغل فيه عمود is_deleted (الحذف القابل للاسترجاع).
+    """{table: {"pk": [أعمدة المفتاح], "label": عمود العرض أو None}} لكل جدول شغل فيه عمود is_deleted (الحذف القابل للاسترجاع).
     الأسماء جاية من information_schema (مش من المستخدم) فآمنة بين backticks."""
     from sqlalchemy import text
     import lookups
@@ -139,9 +139,10 @@ def soft_delete_tables():
     for t in names:
         if is_system_table(t) or t in hidden:
             continue
-        pk = _db.get_primary_key(t)
+        pk = _db.get_primary_key_columns(t)
         if pk:
-            out[t] = {"pk": pk, "label": lookups.label_column(t, pk)}
+            label = lookups.label_column(t, pk[0])
+            out[t] = {"pk": pk, "label": label if label not in pk else None}
     return out
 
 

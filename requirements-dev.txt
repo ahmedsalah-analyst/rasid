@@ -2,3 +2,4 @@
 pytest==9.2.0
 pytest-mock==3.17.0
 Pillow==12.0.0  # tools/make_icon.py
+playwright==1.55.0  # tests/e2e (uses the installed Edge: no browser download)

@@ -7,7 +7,7 @@ from core import ADMIN_PANEL_SLUG as SLUG  # نفس الـslug اللي سيرف
 
 def _login(page, srv):
     page.goto(srv["url"] + "/", wait_until="domcontentloaded")
-    page.fill("#username", srv["admin_user"])
+    page.fill("#username", srv["next_admin"]())
     page.fill("#password", srv["admin_pass"])
     page.click("#login-btn")
     page.wait_for_timeout(1500)

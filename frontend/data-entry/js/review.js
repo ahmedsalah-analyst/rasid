@@ -106,7 +106,7 @@ async function revTrash(table) {
     // جدول موحّد بـtickboxes (pz-table data-checkbox) + زر استرجاع المحدد — نفس نمط لوحة الأدمن
     const thead = `<thead><tr><th>المفتاح</th><th>الوصف</th></tr></thead>`;
     const tbody = "<tbody>" + items.map(it =>
-        `<tr data-pk="${edAttr(String(it.pk))}"><td>${edEsc(String(it.pk))}</td><td>${edEsc(it.label || "")}</td></tr>`).join("") + "</tbody>";
+        `<tr data-pk="${edAttr(JSON.stringify(it.pk))}"><td>${edEsc(keyLabel(it.pk))}</td><td>${edEsc(it.label || "")}</td></tr>`).join("") + "</tbody>";
     $("ce-rev-content").innerHTML =
         `<div class="rev-trash-bar"><button id="ce-restore-sel" class="pz-btn sm" disabled>` +
         `<i class="fa-solid fa-rotate-left"></i> استرجاع المحدد (<span id="ce-restore-n">0</span>)</button></div>` +
@@ -114,8 +114,10 @@ async function revTrash(table) {
 }
 function _revSelPks() {
     return [].slice.call(document.querySelectorAll("#ce-rev-content .pz-ck-row:checked"))
-        .map(c => c.closest("tr").dataset.pk);
+        .map(c => JSON.parse(c.closest("tr").dataset.pk));   // المفتاح الكامل (قيمة أو {عمود: قيمة})
 }
+// المفتاح للعرض: القيمة نفسها، أو قيم المفتاح المركّب مفصولة بـ /
+function keyLabel(k) { return (k && typeof k === "object") ? Object.values(k).join(" / ") : String(k); }
 function _revUpdSel() {
     const n = _revSelPks().length, btn = $("ce-restore-sel"), s = $("ce-restore-n");
     if (s) s.textContent = n;

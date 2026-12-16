@@ -17,7 +17,7 @@ def _poll(page, expr, timeout_ms=8000, step=200):
 
 
 def _login(page, srv):
-    page.fill("#username", srv["admin_user"])
+    page.fill("#username", srv["next_admin"]())
     page.fill("#password", srv["admin_pass"])
     page.click("#login-btn")
 

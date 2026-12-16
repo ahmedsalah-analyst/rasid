@@ -297,17 +297,12 @@ def _validate_slice(page_df, schema):
 
 
 def _table_pk_and_label(conn, table):
-    pk = _db.get_primary_key(table)
-    meta = conn.execute(text(
-        "SELECT column_name, data_type FROM information_schema.columns "
-        "WHERE table_schema = DATABASE() AND table_name = :t ORDER BY ordinal_position"
-    ), {"t": table}).fetchall()
-    label = None
-    for cn, dt in meta:
-        if cn != pk and (dt or "").lower() in ("varchar", "text", "char"):
-            label = cn
-            break
-    return pk, (label or pk)
+    """(أعمدة المفتاح، عمود العرض = أول عمود نصّي مش من المفتاح)."""
+    info = _db.table_info(table)
+    pk = info["pk"]
+    label = next((m["name"] for m in info["meta"].values()
+                  if m["name"] not in pk and m["type"] in ("varchar", "text", "char")), None)
+    return pk, (label or (pk[0] if pk else None))
 
 
 def _log_sheet_edit(table, sheet, records):
@@ -426,8 +421,11 @@ def _has_audit_triggers(table):
     return bool(n)
 
 
-def _fetch_row(conn, table, pk, pkval):
-    row = conn.execute(text(f"SELECT * FROM `{table}` WHERE `{pk}` = :v"), {"v": pkval}).mappings().fetchone()
+def _fetch_row(conn, table, pk_cols, key, lock=False):
+    """الصف بكل أعمدة المفتاح (pk_cols قائمة). lock=True → SELECT ... FOR UPDATE جوّه المعاملة."""
+    where, params = _db.key_where(pk_cols, key)
+    sql = f"SELECT * FROM {_db.q(table)} WHERE {where}" + (" FOR UPDATE" if lock else "")
+    row = conn.execute(text(sql), params).mappings().fetchone()
     return dict(row) if row else None
 
 
@@ -437,9 +435,13 @@ def _set_audit_session(conn, batch=None):
 
 
 def _run_df_write(fn, df, table, by_kw):
-    """ينفّذ عملية من محرك الرفع (إضافة/تعديل/حذف) — نفس الرد واللوجات وتحديث الكاش للكل.
-    by_kw: اسم باراميتر الفاعل (created_by للإضافة، updated_by للتعديل/الحذف)."""
+    """ينفّذ عملية من محرك الرفع (إضافة/تعديل/حذف) — نفس الرد واللوجات للكل.
+    by_kw: اسم باراميتر الفاعل (created_by للإضافة، updated_by للتعديل/الحذف).
+    mode من الطلب: "all" (الافتراضي: الكل أو لا شيء) أو "valid_only" (السليم بس)."""
     logs = []
+    mode = (request.get_json(silent=True) or {}).get("mode") or "all"
+    if mode not in _db.MODES:
+        return jsonify({"success": False, "message": "طريقة رفع غير معروفة", "logs": logs}), 400
     try:
         result = fn(
             df, table,
@@ -448,6 +450,7 @@ def _run_df_write(fn, df, table, by_kw):
             ip=request.remote_addr,
             log_callback=logs.append,
             progress_callback=lambda _: None,
+            mode=mode,
         )
         result["logs"] = logs
         return jsonify(result), 200

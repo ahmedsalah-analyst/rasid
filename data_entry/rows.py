@@ -97,15 +97,11 @@ def api_table_guide():
         return _ce_error("لا يوجد اتصال بقاعدة البيانات", 503)
     SYS = {"created_at", "updated_at", "created_by", "updated_by", "is_deleted"}
     try:
-        pk = _db.get_primary_key(table)
-        pk_auto = False
+        info = _db.table_info(table)
+        pk_cols = info["pk"]
+        pk = " + ".join(pk_cols) if pk_cols else None
+        pk_auto = len(pk_cols) == 1 and info["meta"][pk_cols[0].lower()]["auto"]
         with engine.connect() as conn:
-            if pk:
-                ex = conn.execute(text(
-                    "SELECT extra FROM information_schema.columns "
-                    "WHERE table_schema=DATABASE() AND table_name=:t AND column_name=:c"
-                ), {"t": table, "c": pk}).scalar()
-                pk_auto = "auto_increment" in (ex or "").lower()
             # قيود فريدة (غير الـPRIMARY)
             uq = {}
             for iname, col in conn.execute(text(
@@ -114,13 +110,13 @@ def api_table_guide():
                 "AND INDEX_NAME<>'PRIMARY' ORDER BY INDEX_NAME, SEQ_IN_INDEX"
             ), {"t": table}):
                 uq.setdefault(iname, []).append(col)
-        required = [c for c in _db.get_required_columns(table) if c not in SYS and c != (pk or "").lower()]
+        required = [c for c in _db.get_required_columns(table) if c not in SYS and c not in {x.lower() for x in pk_cols}]
         dates    = [c for c in _db.get_date_columns(table) if c.lower() not in SYS]
         numeric  = [c for c in _db.get_numeric_columns(table) if c.lower() not in SYS]
         lookups  = [s["field"] for s in _lookup_specs(table)]
         return jsonify({
             "success": True, "table": table,
-            "pk": pk, "pk_auto": pk_auto,
+            "pk": pk, "pk_cols": pk_cols, "pk_auto": pk_auto,
             "required": required, "dates": dates,
             "numeric_count": len(numeric), "lookups": lookups,
             "unique": [cols for cols in uq.values()],

@@ -54,11 +54,12 @@ def live_server():
 
     sys.path.insert(0, WEB_DIR)
     import config
+    import db_conn
     engine = config.get_engine()
     if engine is None:
         pytest.skip("مفيش اتصال بقاعدة البيانات (متغيرات RASID_DB_* ناقصة؟)")
 
-    src_db = config.DEFAULT_DATABASE_NAME
+    src_db = db_conn.connection_params()["database"]
     import bcrypt
     admin_pass = "e2eTestPass123"
     pw_hash = bcrypt.hashpw(admin_pass.encode(), bcrypt.gensalt()).decode()
@@ -74,10 +75,21 @@ def live_server():
                 pass  # جدول مش موجود في الأصل — نتخطاه
         c.exec_driver_sql(
             f"CREATE TABLE `{TEST_DB}`.rasid_users LIKE `{src_db}`.rasid_users")
+        # حسابات أدمن كتير: كل اختبار بيدخل بحساب جديد، عشان حد الدخول (10 في الدقيقة لكل حساب)
+        # مايقفلش الاختبارات اللي بعده — الحد نفسه سلوك مقصود في البرنامج.
+        for i in range(40):
+            c.exec_driver_sql(
+                f"INSERT INTO `{TEST_DB}`.rasid_users (username, name, password_hash, role, allowed_tables) "
+                f"VALUES ('e2e_admin{'' if i == 0 else i}', 'E2E Admin', %s, 'admin', '')", (pw_hash,)
+            )
+        # جداول R2: مفتاح مركّب + حذف قابل للاسترجاع، وجدولين من غير is_deleted
         c.exec_driver_sql(
-            f"INSERT INTO `{TEST_DB}`.rasid_users (username, name, password_hash, role, allowed_tables) "
-            "VALUES ('e2e_admin', 'E2E Admin', %s, 'admin', '')", (pw_hash,)
-        )
+            f"CREATE TABLE `{TEST_DB}`.`e2e_pairs` (a INT NOT NULL, b INT NOT NULL, val VARCHAR(20), "
+            "is_deleted TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (a, b)) CHARACTER SET utf8mb4")
+        c.exec_driver_sql(f"INSERT INTO `{TEST_DB}`.`e2e_pairs` (a, b, val) VALUES (1,1,'x'), (1,2,'y'), (2,1,'z')")
+        for t in ("e2e_plain", "e2e_plain2"):
+            c.exec_driver_sql(f"CREATE TABLE `{TEST_DB}`.`{t}` (id INT PRIMARY KEY, name VARCHAR(20)) CHARACTER SET utf8mb4")
+            c.exec_driver_sql(f"INSERT INTO `{TEST_DB}`.`{t}` VALUES (1, 'one'), (2, 'two')")
         # جدول رفع بسيط للاختبار الحقيقي (رفع→فحص→إدخال) + trigger يكتب audit_log بنفس نمط prod
         c.exec_driver_sql(f"DROP TABLE IF EXISTS `{TEST_DB}`.`_e2e_upload`")
         c.exec_driver_sql(
@@ -125,6 +137,18 @@ def live_server():
     except Exception:
         pass
 
+    _pool = iter([f"e2e_admin{i}" for i in range(1, 40)])
+
+    def _next_admin():
+        return next(_pool)
+
+    def _e2e_sql(sql):
+        from sqlalchemy import text as _t
+        with engine.begin() as c2:
+            c2.exec_driver_sql(f"USE `{TEST_DB}`")
+            res = c2.execute(_t(sql))
+            return [tuple(r) for r in res] if res.returns_rows else res.rowcount
+
     # 2) تشغيل التطبيق على القاعدة الاختبارية في process منفصل
     port = _free_port()
     env = dict(os.environ)
@@ -147,6 +171,9 @@ def live_server():
             "url": base_url,
             "admin_user": "e2e_admin",
             "admin_pass": admin_pass,
+            "next_admin": _next_admin,   # () → اسم حساب أدمن لسه مااتستخدمش في التشغيل ده
+            "sql": _e2e_sql,
+            "shots": os.environ.get("RASID_E2E_SHOTS"),   # مجلد لصور الشاشة (اختياري)             # (sql) → صفوف، على قاعدة الاختبار rasid_e2e مباشرة
             "admin_panel_pw": ADMIN_PANEL_PW,
         }
     finally:
@@ -165,7 +192,8 @@ def page(live_server):
     """صفحة Playwright جاهزة (context جديد لكل اختبار)."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        # Edge المثبّت على ويندوز (مش محتاج تنزيل متصفح) — غيّره بـ RASID_E2E_BROWSER=chrome مثلاً
+        browser = pw.chromium.launch(channel=os.environ.get("RASID_E2E_BROWSER", "msedge"))
         ctx = browser.new_context()
         pg = ctx.new_page()
         yield pg

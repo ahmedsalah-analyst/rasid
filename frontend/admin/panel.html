@@ -100,6 +100,23 @@
                 <div class="empty-state hidden" id="users-empty" data-i18n="noUsers">مفيش مستخدمين لسه</div>
             </div>
 
+            <!-- ══ حماية البيانات: الحذف القابل للاسترجاع + سجل التعديلات لكل جدول ══ -->
+            <div class="card collapsible">
+                <h2 data-icon="fa-shield-halved" data-i18n="protTitle">حماية البيانات</h2>
+                <p class="hint" data-i18n="protHint" style="margin:0 0 10px;opacity:.8;font-size:.88em;">الحذف القابل للاسترجاع بيضيف عمود is_deleted للجدول بعد نسخة احتياطية كاملة. سجل التعديلات بيحفظ كل تغيير بقيمه القديمة والجديدة.</p>
+                <div id="prot-problems" class="hint hidden" style="margin:0 0 10px;color:var(--danger, #dc2626);font-size:.88em;"></div>
+                <div class="table-scroll">
+                    <table id="prot-table" class="pz-table pz-zebra">
+                        <thead><tr>
+                            <th data-i18n="protTable">الجدول</th>
+                            <th data-i18n="protSoft">الحذف القابل للاسترجاع</th>
+                            <th data-i18n="protAudit">سجل التعديلات</th>
+                        </tr></thead>
+                        <tbody id="prot-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
             <!-- ══ سلة المحذوفات (استرجاع soft-delete) ══ -->
             <div class="card collapsible">
                 <h2 data-icon="fa-trash-arrow-up" data-i18n="trashTitle">سلة المحذوفات (استرجاع)</h2>
@@ -224,7 +241,7 @@
         </div>
     </div>
 
-    {{ js("i18n", "pz-modal", "msglog", "pz-toast", "/admin/js/core.js", "/admin/js/deleted.js", "/admin/js/tables.js", "/admin/js/users.js", "/admin/js/audit.js") }}
+    {{ js("i18n", "pz-modal", "msglog", "pz-toast", "/admin/js/core.js", "/admin/js/deleted.js", "/admin/js/protection.js", "/admin/js/tables.js", "/admin/js/users.js", "/admin/js/audit.js") }}
     <script>
         // الوضع الفاتح/الداكن (موحّد عبر الصفحات)
         pzTheme.wire("admin-theme-btn");
