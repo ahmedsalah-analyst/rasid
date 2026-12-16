@@ -193,16 +193,12 @@ def export_header_color() -> str:
 
 
 # ── عناصر الـ Workspace (على السيرفر عشان محدش يشوفها إلا لو مسجّل دخول) ──
-def workspace_items() -> list:
+def workspace_items(username: str = "", role: str = "") -> list:
+    """أيقونات الصفحة الرئيسية: إدارة البيانات + التقارير المسموحة للمستخدم ده بس."""
+    import report_links
     items = [{"label": "Data Manager", "label_ar": "إدارة البيانات", "icon": "fa-solid fa-database",
               "url": "/data/", "ready": True}]
-    # روابط التقارير اللي الأدمن ضافها (عرضها وصلاحياتها بالكامل في R4)
-    for link in (setting("report_links") or []):
-        if isinstance(link, dict) and link.get("url"):
-            items.append({"label": link.get("title_en") or link.get("title") or "Report",
-                          "label_ar": link.get("title") or link.get("title_en") or "تقرير",
-                          "icon": "fa-solid fa-chart-column", "url": link["url"], "ready": True,
-                          "external": True})
+    items += [report_links.workspace_item(r) for r in report_links.links_for(username, role)]
     return items
 
 
@@ -683,7 +679,9 @@ def install_security(app):
             "connect-src 'self'; "
             "object-src 'none'; "
             "base-uri 'self'; "
-            "frame-ancestors 'self'; "
+            # صفحة التقرير بس مسموح لها تعرض موقع التقرير جوّاها (أصل الرابط ده بس)
+            + ("frame-src 'self' " + g.report_frame_src + "; " if getattr(g, "report_frame_src", None) else "")
+            + "frame-ancestors 'self'; "
             "form-action 'self';"
         )
         return response

@@ -182,6 +182,18 @@
                     <!-- الأيقونات تتحمّل من الـ API -->
                 </div>
 
+                <!-- جداولي + آخر عملياتي (لكل مستخدم) -->
+                <div class="ws-mine" id="ws-mine" hidden>
+                    <div class="ws-mine-box">
+                        <h4><i class="fa-solid fa-table"></i> <span id="ws-my-tables-t">جداولي</span></h4>
+                        <ul id="ws-my-tables"></ul>
+                    </div>
+                    <div class="ws-mine-box">
+                        <h4><i class="fa-solid fa-clock-rotate-left"></i> <span id="ws-my-ops-t">آخر عملياتي</span></h4>
+                        <ul id="ws-my-ops"></ul>
+                    </div>
+                </div>
+
             </section>
 
         </div><!-- /glass-card -->
@@ -206,7 +218,7 @@
                 <i class="fa-solid fa-arrow-left"></i> الرئيسية
             </button>
         </div>
-        <iframe id="content-frame" title="محتوى الصفحة"></iframe>
+        <iframe id="content-frame" title="محتوى الصفحة" allow="fullscreen" allowfullscreen></iframe>
     </div>
 
     <!-- ── منطقة الإشعارات ── -->

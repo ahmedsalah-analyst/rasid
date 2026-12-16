@@ -606,3 +606,15 @@
             font-size: 0.82rem; margin-top: 14px; width: 100%;
         }
         .acct-danger-btn:hover { background: rgba(239,68,68,0.25); }
+
+/* جداولي + آخر عملياتي */
+.ws-mine { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 22px; text-align: start; }
+.ws-mine-box { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 12px 14px; }
+.ws-mine-box h4 { margin: 0 0 8px; font-size: .9rem; font-weight: 700; opacity: .9; }
+.ws-mine-box ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 170px; overflow: auto; }
+.ws-mine-box li { font-size: .82rem; padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,.04); }
+#ws-my-tables li:not(.ws-mine-empty) { cursor: pointer; }
+#ws-my-tables li:not(.ws-mine-empty):hover { background: rgba(255,255,255,.12); }
+.ws-mine-box li.ws-mine-empty { opacity: .65; background: none; }
+.ws-mine-box li.ws-op-fail { color: #fca5a5; }
+body.framed .ws-mine { display: none; }

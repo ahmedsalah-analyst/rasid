@@ -1,0 +1,23 @@
+{% extends "_partials/_base.html" %}
+{% block head %}
+    <title>تقرير</title>
+    <meta name="robots" content="noindex, nofollow" />
+    {{ js("csrf", "brand", "theme") }}
+    {{ css("/vendor/fonts/plex.css", "/vendor/fontawesome/all.min.css", "tokens", "pz-btn", "/report-assets/report.css") }}
+{% endblock %}
+{% block body %}
+    <div class="rp-bar">
+        <h1 id="rp-title">…</h1>
+        <div class="rp-actions">
+            <a id="rp-newtab" class="pz-btn ghost sm" target="_blank" rel="noopener noreferrer" href="#">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> <span id="rp-newtab-t">فتح في تبويب جديد</span></a>
+            <button id="rp-full" class="pz-btn sm" type="button">
+                <i class="fa-solid fa-expand"></i> <span id="rp-full-t">ملء الشاشة</span></button>
+        </div>
+    </div>
+    <div id="rp-box" class="rp-box">
+        <iframe id="rp-frame" title="report" allowfullscreen referrerpolicy="no-referrer"></iframe>
+        <p id="rp-msg" class="rp-msg" hidden></p>
+    </div>
+    <script src="/report-assets/report.js"></script>
+{% endblock %}

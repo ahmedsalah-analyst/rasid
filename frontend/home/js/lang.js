@@ -4,7 +4,7 @@ import { $, S, t } from "./core.js";
 import { applyHelpText } from "./help.js";
 import { updateMenuMeta } from "./account.js";
 import { _frameControl } from "./frame.js";
-import { loadHomeStats } from "./workspace.js";
+import { loadHomeStats, loadMine } from "./workspace.js";
 
 export function applyLang() {
     document.documentElement.lang = S.lang;
@@ -37,6 +37,7 @@ export function applyWorkspaceLang() {
     });
     // تحديث محتوى الـ popover باللغة (لو ظاهر للأدمن)
     const corner = $("ws-corner"); if (corner && !corner.classList.contains("hidden")) loadHomeStats();
+    const mine = $("ws-mine"); if (mine && !mine.hidden) loadMine();
 }
 
 $("lang-btn").addEventListener("click", () => {

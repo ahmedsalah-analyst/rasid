@@ -149,12 +149,44 @@ function wsToggleView(popId, btn) {
     if (rb) rb.addEventListener("click", (e) => { e.stopPropagation(); wsToggleView("ws-recent-pop", rb); });
 })();
 
+// ── جداولي + آخر عملياتي ──
+export async function loadMine() {
+    const box = $("ws-mine"); if (!box) return;
+    let d;
+    try { d = await (await fetch("/api/home")).json(); } catch (_) { return; }
+    if (!d || !d.success) return;
+    $("ws-my-tables-t").textContent = t("myTables");
+    $("ws-my-ops-t").textContent = t("myOps");
+    const tl = $("ws-my-tables"); tl.textContent = "";
+    if (!d.tables.length) tl.innerHTML = `<li class="ws-mine-empty">${_esc(t("noTables"))}</li>`;
+    d.tables.forEach(name => {
+        const li = document.createElement("li"); li.textContent = name;
+        li.addEventListener("click", () => openFrame("/data/"));
+        tl.appendChild(li);
+    });
+    if (d.tables_total > d.tables.length) {
+        const li = document.createElement("li"); li.className = "ws-mine-empty";
+        li.textContent = t("moreTables")(d.tables_total - d.tables.length); tl.appendChild(li);
+    }
+    const opName = { INSERT: t("hsIns"), UPDATE: t("hsUpd"), DELETE: t("hsDel"), EDIT: t("hsEdit") };
+    const ol = $("ws-my-ops"); ol.textContent = "";
+    if (!d.recent.length) ol.innerHTML = `<li class="ws-mine-empty">${_esc(t("noOps"))}</li>`;
+    d.recent.forEach(r => {
+        const li = document.createElement("li");
+        li.className = r.status === "fail" ? "ws-op-fail" : "";
+        li.textContent = `${opName[(r.op || "").toUpperCase()] || r.op} · ${r.table}${r.rows ? " · " + r.rows : ""} · ${r.at || ""}`;
+        ol.appendChild(li);
+    });
+    box.hidden = false;
+}
+
 export function renderWorkspace(name, items) {
     S.userName = name || "User";
     S.wsItems = items || [];
     $("user-name").textContent = name || "User";
     buildGrid(S.wsItems);
     loadHomeStats();
+    loadMine();
 
     // الانتقال من لوجين → workspace
     const loginSec = $("login-section");

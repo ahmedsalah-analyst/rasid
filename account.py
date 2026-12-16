@@ -94,8 +94,18 @@ def _session_guard():
     path = request.path or ""
     if not session.get("username"):
         return None
-    if not (path.startswith("/api/") or path.startswith(core.ADMIN_URL_PREFIX + "/api/")) or path in _GUARD_SKIP:
+    is_page = path.startswith("/report/")   # صفحة التقرير بتكشف رابطه — لازم جلسة سليمة برضه
+    if not (is_page or path.startswith("/api/") or path.startswith(core.ADMIN_URL_PREFIX + "/api/"))             or path in _GUARD_SKIP:
         return None
+    resp = _check_session()
+    if resp is not None and is_page:
+        from flask import redirect
+        return redirect("/")
+    return resp
+
+
+def _check_session():
+    """None لو الجلسة سليمة (وبيحدّث الصلاحيات)، وإلا الرد المناسب."""
     now = int(time.time())
     started = session.get("login_at")
     if not started or now - int(started) > core.SESSION_MAX_SECONDS:
@@ -410,3 +420,28 @@ def home_stats():
     except Exception as e:
         logger.error("home_stats error: %s", e)
         return jsonify({"success": False, "message": "تعذّر تحميل الملخّص"}), 500
+
+
+# ════════════════════════════════════════
+#   الصفحة الرئيسية لكل مستخدم: جداولي + آخر عملياتي
+# ════════════════════════════════════════
+@bp_account.route("/api/home")
+@limiter.exempt
+def home_summary():
+    if not is_logged_in():
+        return jsonify({"success": False, "message": "غير مصرّح"}), 401
+    try:
+        tables = core._user_allowed_tables()
+        recent = []
+        engine = config.get_engine()
+        if engine is not None:
+            from sqlalchemy import text
+            with engine.connect() as conn:
+                recent = [{"op": r[0], "table": r[1], "rows": r[2], "status": r[3], "at": core.fmt_dt(r[4])}
+                          for r in conn.execute(text(
+                              "SELECT operation, table_name, rows_affected, status, changed_at FROM rasid_audit_log "
+                              "WHERE user_id = :uid AND source = 'app' ORDER BY id DESC LIMIT 6"),
+                              {"uid": session.get("user_id")})]
+        return jsonify({"success": True, "tables": tables[:30], "tables_total": len(tables), "recent": recent}), 200
+    except Exception as e:
+        return core.server_error(e)

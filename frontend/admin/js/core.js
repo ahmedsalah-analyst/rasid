@@ -29,6 +29,11 @@ const ADMIN_I18N = {
         prev: "السابق", next: "التالي",
         pwModalTitle: "تغيير الباسورد لـ", newPwPh: "الباسورد الجديد", cancel: "إلغاء", save: "حفظ",
         tablesModalTitle: "الجداول المسموحة لـ", tablesPh: "مثال: المنتجات, العملاء",
+        rpTitle: "التقارير", rpName: "اسم التقرير", rpNameEn: "الاسم بالإنجليزي (اختياري)", rpUrl: "رابط التقرير (https://…)",
+        rpIcon: "الأيقونة", rpWho: "مين يشوفه (غير الأدمن)", rpEditors: "كل المحررين", rpViewers: "كل المشاهدين",
+        rpUsers: "أو مستخدمين بعينهم", rpSite: "الموقع", rpEmpty: "مفيش تقارير لسه", rpSaved: "اتحفظ التقرير",
+        rpDelConfirm: (t) => `تمسح التقرير «${t}» من راصد؟ (التقرير نفسه في Power BI مش هيتأثر)`, rpAdminsOnly: "الأدمن بس",
+        rpHint: "رابط «النشر على الويب» مكشوف: اللي يشوف التقرير يقدر ينسخ الرابط ويبعته لأي حد. للبيانات الحساسة استخدم رابط تضمين بيطلب حساب Microsoft.",
         brTitle: "هوية الشركة", brNameAr: "اسم الشركة (عربي)", brNameEn: "اسم الشركة (إنجليزي)",
         brEmail: "إيميل الدعم الفني", brLang: "لغة الواجهة الافتراضية", brPrimary: "اللون الأساسي",
         brTheme: "لون شريط التطبيق", brBg: "لون شاشة فتح التطبيق", brLogo: "اللوجو", brBackground: "خلفية صفحة الدخول",
@@ -72,6 +77,11 @@ const ADMIN_I18N = {
         prev: "Previous", next: "Next",
         pwModalTitle: "Change password for", newPwPh: "New password", cancel: "Cancel", save: "Save",
         tablesModalTitle: "Allowed tables for", tablesPh: "e.g. products, customers",
+        rpTitle: "Reports", rpName: "Report name", rpNameEn: "English name (optional)", rpUrl: "Report link (https://…)",
+        rpIcon: "Icon", rpWho: "Who sees it (besides admins)", rpEditors: "All editors", rpViewers: "All viewers",
+        rpUsers: "Or specific users", rpSite: "Site", rpEmpty: "No reports yet", rpSaved: "Report saved",
+        rpDelConfirm: (t) => `Remove "${t}" from Rasid? (The report itself in Power BI is not affected)`, rpAdminsOnly: "Admins only",
+        rpHint: "A \"Publish to web\" link is public: anyone who sees the report can copy and share the link. For sensitive data use an embed link that asks for a Microsoft account.",
         brTitle: "Company identity", brNameAr: "Company name (Arabic)", brNameEn: "Company name (English)",
         brEmail: "Support e-mail", brLang: "Default interface language", brPrimary: "Main colour",
         brTheme: "App bar colour", brBg: "App launch colour", brLogo: "Logo", brBackground: "Sign-in background",
@@ -165,6 +175,7 @@ function showPanel() {
     loadDeletedTables();
     loadProtection();
     loadBranding();
+    loadReports();
     loadAuditMeta();
     loadAudit(1);
 }

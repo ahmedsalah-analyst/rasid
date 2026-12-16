@@ -203,7 +203,7 @@ def db_status():
 @limiter.exempt
 @login_required
 def workspace():
-    return jsonify({"items": core.workspace_items()}), 200
+    return jsonify({"items": core.workspace_items(session.get("username"), session.get("permissions"))}), 200
 
 
 @bp_auth.route("/api/logout", methods=["POST"])

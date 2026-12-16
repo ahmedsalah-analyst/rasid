@@ -189,6 +189,44 @@ def old_data_manager_url(filename=""):
     return redirect("/data/" + filename, code=301)
 
 
+# ── صفحة تقرير: إطار لموقع التقرير + ملء الشاشة + فتح في تبويب جديد ──
+REPORT_DIR = os.path.join(BASE_DIR, "frontend", "report")
+
+
+@bp_pages.route("/report/<link_id>")
+@limiter.exempt
+def report_page(link_id):
+    import report_links
+    from flask import g, redirect
+    if not is_logged_in():
+        return redirect("/")
+    link = report_links.get(link_id)
+    if not link or not report_links.visible_to(link, session.get("username"), session.get("permissions")):
+        return jsonify({"message": "التقرير مش موجود أو مش مسموح لك"}), 404
+    g.report_frame_src = report_links.origin(link["url"])   # CSP: الصفحة دي بس تعرض الموقع ده
+    return render_versioned_page(REPORT_DIR, "index.html")
+
+
+@bp_pages.route("/report-assets/<filename>")
+@limiter.exempt
+def report_assets(filename):
+    if filename not in ("report.js", "report.css"):
+        return jsonify({"message": "Not found"}), 404
+    return send_from_directory(REPORT_DIR, filename)
+
+
+@bp_pages.route("/api/report/<link_id>")
+@limiter.exempt
+def report_info(link_id):
+    import report_links
+    if not is_logged_in():
+        return jsonify({"success": False, "message": "غير مصرّح"}), 401
+    link = report_links.get(link_id)
+    if not link or not report_links.visible_to(link, session.get("username"), session.get("permissions")):
+        return jsonify({"success": False, "message": "التقرير مش موجود أو مش مسموح لك"}), 404
+    return jsonify({"success": True, "title": link["title"], "title_en": link["title_en"], "url": link["url"]}), 200
+
+
 # الأصول العامة تحت frontend/ (روابط ثابتة /shared /img /vendor /home)
 @bp_pages.route("/<any(shared, img, vendor, home, admin):top>/<path:filename>")
 @limiter.exempt

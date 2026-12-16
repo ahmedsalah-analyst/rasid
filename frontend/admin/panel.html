@@ -101,6 +101,37 @@
                 <div class="empty-state hidden" id="users-empty" data-i18n="noUsers">مفيش مستخدمين لسه</div>
             </div>
 
+            <!-- ══ التقارير: روابط Power BI (أو أي موقع تقارير) ومين يشوف كل واحد ══ -->
+            <div class="card collapsible" id="reports-card">
+                <h2 data-icon="fa-chart-column" data-i18n="rpTitle">التقارير</h2>
+                <p class="hint" data-i18n="rpHint">رابط «النشر على الويب» مكشوف: اللي يشوف التقرير يقدر ينسخ الرابط ويبعته لأي حد. للبيانات الحساسة استخدم رابط تضمين بيطلب حساب Microsoft.</p>
+                <input type="hidden" id="rp-id">
+                <div class="form-grid">
+                    <div class="field"><label data-i18n="rpName">اسم التقرير</label><input type="text" id="rp-title-ar" maxlength="80"></div>
+                    <div class="field"><label data-i18n="rpNameEn">الاسم بالإنجليزي (اختياري)</label><input type="text" id="rp-title-en" maxlength="80" dir="ltr"></div>
+                    <div class="field" style="grid-column:1/-1"><label data-i18n="rpUrl">رابط التقرير (https://…)</label><input type="url" id="rp-url" dir="ltr" maxlength="2000"></div>
+                    <div class="field"><label data-i18n="rpIcon">الأيقونة</label><select id="rp-icon"></select></div>
+                    <div class="field"><label data-i18n="rpWho">مين يشوفه (غير الأدمن)</label>
+                        <div class="rp-roles">
+                            <label><input type="checkbox" id="rp-role-editor"> <span data-i18n="rpEditors">كل المحررين</span></label>
+                            <label><input type="checkbox" id="rp-role-viewer"> <span data-i18n="rpViewers">كل المشاهدين</span></label>
+                        </div></div>
+                    <div class="field" style="grid-column:1/-1"><label data-i18n="rpUsers">أو مستخدمين بعينهم</label>
+                        <select id="rp-users" multiple size="4"></select></div>
+                </div>
+                <div class="rp-form-actions">
+                    <button class="pz-btn" id="rp-save"><i class="fa-solid fa-floppy-disk"></i> <span data-i18n="save">حفظ</span></button>
+                    <button class="pz-btn ghost" id="rp-cancel" data-i18n="cancel">إلغاء</button>
+                </div>
+                <div class="table-scroll" style="margin-top:12px;">
+                    <table class="pz-table pz-zebra" id="rp-table">
+                        <thead><tr><th data-i18n="rpName">اسم التقرير</th><th data-i18n="rpSite">الموقع</th><th data-i18n="rpWho">مين يشوفه</th><th></th></tr></thead>
+                        <tbody id="rp-tbody"></tbody>
+                    </table>
+                </div>
+                <div class="empty-state hidden" id="rp-empty" data-i18n="rpEmpty">مفيش تقارير لسه</div>
+            </div>
+
             <!-- ══ هوية الشركة: الاسم، الألوان، اللوجو، الخلفية ══ -->
             <div class="card collapsible" id="branding-card">
                 <h2 data-icon="fa-palette" data-i18n="brTitle">هوية الشركة</h2>
@@ -277,7 +308,7 @@
         </div>
     </div>
 
-    {{ js("i18n", "pz-modal", "msglog", "pz-toast", "/admin/js/core.js", "/admin/js/deleted.js", "/admin/js/protection.js", "/admin/js/branding.js", "/admin/js/tables.js", "/admin/js/users.js", "/admin/js/audit.js") }}
+    {{ js("i18n", "pz-modal", "msglog", "pz-toast", "/admin/js/core.js", "/admin/js/deleted.js", "/admin/js/protection.js", "/admin/js/branding.js", "/admin/js/reports.js", "/admin/js/tables.js", "/admin/js/users.js", "/admin/js/audit.js") }}
     <script>
         // الوضع الفاتح/الداكن (موحّد عبر الصفحات)
         pzTheme.wire("admin-theme-btn");
