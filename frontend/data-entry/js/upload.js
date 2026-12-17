@@ -21,6 +21,13 @@ export async function ceLoadTables() {
             });
         });
         if (!data.success && data.message) ceLog("⚠️ " + data.message, "dim");
+        // /data/?table=X (مثلاً بعد «جدول جديد من Excel»): افتح الجدول ده على طول
+        const want = new URLSearchParams(location.search).get("table");
+        const sel = $("ce-edit-table");
+        if (want && sel && (data.tables || []).includes(want)) {
+            sel.value = want;
+            sel.dispatchEvent(new Event("change"));
+        }
     } catch (e) {
         ceLog("❌ Failed to load tables", "error");
     }

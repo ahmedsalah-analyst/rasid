@@ -29,6 +29,10 @@ const ADMIN_I18N = {
         prev: "السابق", next: "التالي",
         pwModalTitle: "تغيير الباسورد لـ", newPwPh: "الباسورد الجديد", cancel: "إلغاء", save: "حفظ",
         tablesModalTitle: "الجداول المسموحة لـ", tablesPh: "مثال: المنتجات, العملاء",
+        ntTitle: "جدول جديد من ملف Excel", ntHint: "ارفع ملف Excel، وراصد يعمل منه جدول جديد ويرفع صفوفه. أول صف في الشيت لازم يكون عناوين الأعمدة.",
+        ntChoose: "اختار ملف Excel", ntSheet: "الشيت", ntTable: "اسم الجدول الجديد",
+        ntTableHint: "حروف (عربي أو إنجليزي) وأرقام و _ — من غير مسافات", ntPk: "كل صف بيتعرف بإيه؟",
+        ntPkHint: "لازم يكون حاجة مش بتتكرر، زي رقم الفاتورة أو كود الصنف",
         axTitle: "طريقة الوصول", axHint: "راصد بيتفتح منين؟ لو غيّرت الاختيار، راصد هيعيد تشغيل نفسه على العنوان الجديد خلال ثواني.",
         axSaved: "اتحفظ", axRestarting: (u) => `اتحفظ — راصد بيعيد تشغيل نفسه. افتحه بعد ثواني على: ${u}`,
         axRestartNeeded: "اتحفظ — شغّل راصد من جديد عشان التغيير يتطبّق.",
@@ -88,6 +92,10 @@ const ADMIN_I18N = {
         prev: "Previous", next: "Next",
         pwModalTitle: "Change password for", newPwPh: "New password", cancel: "Cancel", save: "Save",
         tablesModalTitle: "Allowed tables for", tablesPh: "e.g. products, customers",
+        ntTitle: "New table from an Excel file", ntHint: "Upload an Excel file and Rasid creates a new table from it and adds its rows. The first row of the sheet must hold the column titles.",
+        ntChoose: "Choose an Excel file", ntSheet: "Sheet", ntTable: "New table name",
+        ntTableHint: "Letters (Arabic or English), digits and _ — no spaces", ntPk: "What identifies each row?",
+        ntPkHint: "Something that never repeats, like an invoice number or item code",
         axTitle: "Access", axHint: "Where is Rasid opened from? If you change it, Rasid restarts on the new address within seconds.",
         axSaved: "Saved", axRestarting: (u) => `Saved — Rasid is restarting. Open it in a few seconds at: ${u}`,
         axRestartNeeded: "Saved — restart Rasid for the change to take effect.",
@@ -138,7 +146,7 @@ document.querySelectorAll(".admin-lang-btn").forEach(btn => btn.addEventListener
 }));
 function adminOnLangChange() {
     // نعيد رسم الأجزاء الديناميكية باللغة الجديدة (لو اللوحة ظاهرة)
-    if ($("panel").style.display === "block") { loadUsers(); loadAvailableTables(); loadProtection(); loadAudit(auditPage || 1); accessSetLang(); }
+    if ($("panel").style.display === "block") { loadUsers(); loadAvailableTables(); loadProtection(); loadAudit(auditPage || 1); accessSetLang(); newTableSetLang(); }
 }
 
 function showNotif(msg, type = "ok") { pzToast(msg, type); }   // موحّد (pz-toast)

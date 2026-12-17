@@ -531,7 +531,7 @@ def _load_sheet(username, sheet):
     try:
         xf = pd.ExcelFile(cache["path"])
         try:
-            df = xf.parse(sheet)
+            df = pd.read_excel(xf, sheet_name=sheet)
         finally:
             xf.close()
         return df, None

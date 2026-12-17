@@ -343,7 +343,7 @@ def _save_sheet_back(username, sheet, df):
     names = xf.sheet_names
     data = {}
     for n in names:
-        data[n] = df if n == sheet else xf.parse(n)
+        data[n] = df if n == sheet else core.pd.read_excel(xf, sheet_name=n)
     xf.close()
     core.write_excel(path, data)
 

@@ -102,6 +102,34 @@
                 <div class="empty-state hidden" id="users-empty" data-i18n="noUsers">مفيش مستخدمين لسه</div>
             </div>
 
+            <!-- ══ جدول جديد من ملف Excel ══ -->
+            <div class="card collapsible" id="newtable-card">
+                <h2 data-icon="fa-file-circle-plus" data-i18n="ntTitle">جدول جديد من ملف Excel</h2>
+                <p class="hint" data-i18n="ntHint">ارفع ملف Excel، وراصد يعمل منه جدول جديد ويرفع صفوفه. أول صف في الشيت لازم يكون عناوين الأعمدة.</p>
+                <div class="nt-pick">
+                    <label class="pz-btn ghost nt-file"><i class="fa-solid fa-file-excel"></i> <span data-i18n="ntChoose">اختار ملف Excel</span>
+                        <input type="file" id="nt-file" accept=".xlsx,.xls" hidden></label>
+                    <span class="hint" id="nt-file-name"></span>
+                </div>
+                <p class="nt-msg" id="nt-msg" aria-live="polite"></p>
+                <div id="nt-body" hidden>
+                    <div class="nt-top">
+                        <label class="nt-field" id="nt-sheet-wrap"><span data-i18n="ntSheet">الشيت</span><select id="nt-sheet"></select></label>
+                        <label class="nt-field"><span data-i18n="ntTable">اسم الجدول الجديد</span><input id="nt-table" autocomplete="off">
+                            <small data-i18n="ntTableHint">حروف (عربي أو إنجليزي) وأرقام و _ — من غير مسافات</small></label>
+                        <label class="nt-field"><span data-i18n="ntPk">كل صف بيتعرف بإيه؟</span><select id="nt-pk"></select>
+                            <small data-i18n="ntPkHint">لازم يكون حاجة مش بتتكرر، زي رقم الفاتورة أو كود الصنف</small></label>
+                    </div>
+                    <h3 class="nt-sub" id="nt-cols-title"></h3>
+                    <div id="nt-cols" class="nt-cols"></div>
+                    <div class="nt-actions">
+                        <button class="pz-btn" id="nt-create"></button>
+                        <button class="pz-btn ghost" id="nt-cancel" data-i18n="cancel">إلغاء</button>
+                    </div>
+                </div>
+                <div id="nt-result"></div>
+            </div>
+
             <!-- ══ التقارير: روابط Power BI (أو أي موقع تقارير) ومين يشوف كل واحد ══ -->
             <div class="card collapsible" id="reports-card">
                 <h2 data-icon="fa-chart-column" data-i18n="rpTitle">التقارير</h2>
@@ -344,7 +372,7 @@
         </div>
     </div>
 
-    {{ js("i18n", "pz-modal", "msglog", "pz-toast", "/admin/js/core.js", "/admin/js/deleted.js", "/admin/js/protection.js", "/admin/js/branding.js", "/admin/js/reports.js", "/admin/js/backups.js", "access-choice", "/admin/js/access.js", "/admin/js/tables.js", "/admin/js/users.js", "/admin/js/audit.js") }}
+    {{ js("i18n", "pz-modal", "msglog", "pz-toast", "/admin/js/core.js", "/admin/js/deleted.js", "/admin/js/protection.js", "/admin/js/branding.js", "/admin/js/reports.js", "/admin/js/backups.js", "access-choice", "/admin/js/access.js", "/admin/js/newtable.js", "/admin/js/tables.js", "/admin/js/users.js", "/admin/js/audit.js") }}
     <script>
         // الوضع الفاتح/الداكن (موحّد عبر الصفحات)
         pzTheme.wire("admin-theme-btn");

@@ -361,3 +361,34 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* ── طريقة الوصول ── */
 .ax-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
 #ax-root { display: grid; gap: 12px; }
+
+/* ── جدول جديد من Excel ── */
+.nt-pick { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.nt-file { cursor: pointer; }
+.nt-msg { margin: 10px 0 0; font-size: .88rem; white-space: pre-line; }
+.nt-msg.err { color: var(--danger-color); }
+.nt-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 16px; }
+.nt-field { display: grid; gap: 5px; font-size: .82rem; color: var(--text-muted); align-content: start; }
+.nt-field small { font-size: .74rem; opacity: .85; }
+.nt-field input, .nt-field select, .nt-col input, .nt-col select {
+    padding: 9px 11px; border: 1px solid var(--border-color); border-radius: 8px; font: inherit; font-size: .88rem;
+    color: var(--text-main); background: var(--bg-card); min-width: 0; }
+.nt-field input:focus, .nt-col input:focus, .nt-col select:focus { border-color: var(--primary-green); outline: none; }
+.nt-sub { font-size: .92rem; margin: 20px 0 10px; }
+.nt-cols { display: grid; gap: 10px; }
+.nt-col { border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
+.nt-col.off { opacity: .55; }
+.nt-col.off .nt-grid { display: none; }
+.nt-col-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.nt-col-head label { display: flex; gap: 8px; align-items: center; font-weight: 700; cursor: pointer; }
+.nt-samples { font-size: .8rem; color: var(--text-muted); }
+.nt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; align-items: end; }
+.nt-grid > label { display: grid; gap: 4px; font-size: .76rem; color: var(--text-muted); }
+.nt-grid .nt-req { display: flex; gap: 6px; align-items: center; padding-bottom: 9px; font-size: .82rem; color: var(--text-main); }
+.nt-note { margin: 0; font-size: .82rem; line-height: 1.7; padding: 8px 10px; border-radius: 8px;
+           background: color-mix(in srgb, var(--primary-green) 9%, transparent); }
+.nt-note.warn { background: rgba(245,158,11,.12); }
+.nt-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.nt-done { margin-top: 14px; padding: 14px; border-radius: 12px; background: rgba(16,185,129,.12); line-height: 1.8; }
+.nt-done a { font-weight: 700; }
+.nt-fail { margin-top: 14px; }
