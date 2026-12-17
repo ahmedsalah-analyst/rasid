@@ -179,7 +179,7 @@ def setup_state():
             has_db = False
     return jsonify({"success": True, "embedded_available": settings.embedded_database() is not None,
                     "database_ready": has_db, "admins": int(admins),
-                    "lang": settings.config_value("setup_lang", "ar")}), 200
+                    "lang": settings.config_value("setup_lang", "ar"), "access": access.info()}), 200
 
 
 @bp_setup.route("/api/test-db", methods=["POST"])
@@ -276,16 +276,14 @@ def setup_finish():
         color = str(data.get("color_primary") or "")
         if len(color) == 7 and color.startswith("#"):
             settings.set("color_primary", color.upper(), conn=conn)
-    settings.update_config(setup_done=True, access_mode=mode, tls_cert_file=cert, tls_key_file=key)
+    access.save_config(mode, cert, key)
+    settings.update_config(setup_done=True)
     try:
         settings.data_path("setup_token").unlink()
     except OSError:
         pass
     core.logger.info("RASID SETUP finished (access=%s)", mode)
-    new_plan = access.plan()
-    running = access.running_signature()
-    restarting = bool(running) and running != access.signature(new_plan) and access.request_restart()
-    resp = jsonify({"success": True, "restarting": restarting,
-                    "next_url": access.url(new_plan) if restarting else "/"})
+    change = access.apply_change()
+    resp = jsonify({"success": True, "restarting": change["restarting"], "next_url": change["next_url"]})
     resp.delete_cookie(_COOKIE, path="/setup")
     return resp, 200

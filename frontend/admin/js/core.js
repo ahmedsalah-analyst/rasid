@@ -29,6 +29,9 @@ const ADMIN_I18N = {
         prev: "السابق", next: "التالي",
         pwModalTitle: "تغيير الباسورد لـ", newPwPh: "الباسورد الجديد", cancel: "إلغاء", save: "حفظ",
         tablesModalTitle: "الجداول المسموحة لـ", tablesPh: "مثال: المنتجات, العملاء",
+        axTitle: "طريقة الوصول", axHint: "راصد بيتفتح منين؟ لو غيّرت الاختيار، راصد هيعيد تشغيل نفسه على العنوان الجديد خلال ثواني.",
+        axSaved: "اتحفظ", axRestarting: (u) => `اتحفظ — راصد بيعيد تشغيل نفسه. افتحه بعد ثواني على: ${u}`,
+        axRestartNeeded: "اتحفظ — شغّل راصد من جديد عشان التغيير يتطبّق.",
         bkTitle: "النسخ الاحتياطي", bkNow: "نسخة دلوقتي", bkAuto: "نسخة تلقائية كل يوم", bkKeep: "احتفظ بآخر",
         bkCopies: "نسخة", bkFile: "النسخة", bkSize: "الحجم", bkEmpty: "لسه مفيش نسخ", bkRows: "الصفوف", bkWhen: "الوقت",
         bkCopiesTitle: "نسخ الجداول قبل تفعيل الحذف القابل للاسترجاع", bkCopyOf: "نسخة من جدول",
@@ -85,6 +88,9 @@ const ADMIN_I18N = {
         prev: "Previous", next: "Next",
         pwModalTitle: "Change password for", newPwPh: "New password", cancel: "Cancel", save: "Save",
         tablesModalTitle: "Allowed tables for", tablesPh: "e.g. products, customers",
+        axTitle: "Access", axHint: "Where is Rasid opened from? If you change it, Rasid restarts on the new address within seconds.",
+        axSaved: "Saved", axRestarting: (u) => `Saved — Rasid is restarting. Open it in a few seconds at: ${u}`,
+        axRestartNeeded: "Saved — restart Rasid for the change to take effect.",
         bkTitle: "Backups", bkNow: "Back up now", bkAuto: "Automatic daily backup", bkKeep: "Keep the last",
         bkCopies: "copies", bkFile: "Backup", bkSize: "Size", bkEmpty: "No backups yet", bkRows: "Rows", bkWhen: "When",
         bkCopiesTitle: "Table copies taken before enabling recoverable delete", bkCopyOf: "Copy of table",
@@ -132,7 +138,7 @@ document.querySelectorAll(".admin-lang-btn").forEach(btn => btn.addEventListener
 }));
 function adminOnLangChange() {
     // نعيد رسم الأجزاء الديناميكية باللغة الجديدة (لو اللوحة ظاهرة)
-    if ($("panel").style.display === "block") { loadUsers(); loadAvailableTables(); loadProtection(); loadAudit(auditPage || 1); }
+    if ($("panel").style.display === "block") { loadUsers(); loadAvailableTables(); loadProtection(); loadAudit(auditPage || 1); accessSetLang(); }
 }
 
 function showNotif(msg, type = "ok") { pzToast(msg, type); }   // موحّد (pz-toast)
@@ -211,6 +217,7 @@ function showPanel() {
     loadBranding();
     loadReports();
     loadBackups();
+    loadAccess();
     checkUpdate();
     loadAuditMeta();
     loadAudit(1);

@@ -2,8 +2,8 @@
 {% block head %}
     <title>إعداد راصد</title>
     <meta name="robots" content="noindex, nofollow" />
-    {{ js("csrf") }}
-    {{ css("/vendor/fonts/plex.css", "/vendor/fontawesome/all.min.css", "tokens", "pz-btn", "/setup/setup.css") }}
+    {{ js("csrf", "access-choice") }}
+    {{ css("/vendor/fonts/plex.css", "/vendor/fontawesome/all.min.css", "tokens", "pz-btn", "access-choice", "/setup/setup.css") }}
 {% endblock %}
 {% block body %}
 <main class="su-wrap">
@@ -70,17 +70,9 @@
 
     <!-- 5) الوصول -->
     <section class="su-card" data-step="5" hidden>
-        <h2 data-t="s5">الموظفين هيفتحوا راصد إزاي؟</h2>
-        <div class="su-choice su-col">
-            <label><input type="radio" name="access" value="local" checked> <span data-t="acLocal">من الجهاز ده بس</span></label>
-            <label><input type="radio" name="access" value="tailscale"> <span data-t="acTs">من أي مكان عن طريق Tailscale (مجاني — بيتثبّت على الجهاز ده بس)</span></label>
-            <label><input type="radio" name="access" value="certificate"> <span data-t="acCert">على شبكة الشركة بشهادة الشركة (HTTPS)</span></label>
-        </div>
-        <div id="ac-ts" class="su-note" hidden data-t="acTsNote">بعد الإعداد: ثبّت Tailscale على الجهاز ده وسجّل دخول بحساب Gmail، وبعدين شغّل الأمر الموجود في الدليل. الموظفين مش محتاجين يثبّتوا حاجة.</div>
-        <div id="ac-cert" class="su-grid" hidden>
-            <label><span data-t="acCertFile">مكان ملف الشهادة (PEM)</span><input id="ac-cert-file" dir="ltr" placeholder="C:\certs\company.pem"></label>
-            <label><span data-t="acKeyFile">مكان ملف المفتاح (PEM)</span><input id="ac-key-file" dir="ltr" placeholder="C:\certs\company.key"></label>
-        </div>
+        <h2 data-t="s5">راصد هيتفتح منين؟</h2>
+        <p class="su-hint" data-t="s5hint">اختار حسب مكان الموظفين اللي هيستخدموه.</p>
+        <div id="su-access"></div>
     </section>
 
     <!-- 6) الملخص -->

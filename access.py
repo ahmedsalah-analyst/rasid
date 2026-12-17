@@ -102,6 +102,41 @@ def signature(p: dict) -> str:
     return f"{p['mode']}|{p['host']}|{p['port']}|{int(p['https'])}|{p['cert']}|{p['key']}"
 
 
+def tls_dir():
+    return settings.DATA_DIR / "tls"
+
+
+def info(cfg: dict | None = None) -> dict:
+    """What the access choice screens show (wizard + admin panel)."""
+    cfg = settings._read_config_file() if cfg is None else cfg
+    p = plan(cfg)
+    local = local_plan(cfg)
+    cert_plan = plan(dict(cfg, access_mode="certificate"))
+    return {"mode": p["mode"], "port": local["port"], "https_port": cert_plan["port"],
+            "tls_cert_file": cfg.get("tls_cert_file") or "", "tls_key_file": cfg.get("tls_key_file") or "",
+            "tls_dir": str(tls_dir()), "local_url": url(local), "network_url": url(cert_plan),
+            "tailscale_command": f"tailscale funnel --bg {local['port']}",
+            "is_service": is_service()}
+
+
+def save_config(mode: str, cert: str = "", key: str = "") -> None:
+    if mode not in MODES:
+        raise ValueError(mode)
+    settings.update_config(access_mode=mode, tls_cert_file=cert if mode == "certificate" else "",
+                           tls_key_file=key if mode == "certificate" else "")
+
+
+def apply_change() -> dict:
+    """After the mode was saved: restart the service when the address changed.
+    {restarting, next_url, restart_needed} — restart_needed = run by hand, restart it yourself."""
+    new_plan = plan()
+    running = running_signature()
+    changed = bool(running) and running != signature(new_plan)
+    restarting = changed and request_restart()
+    return {"restarting": restarting, "next_url": url(new_plan) if restarting else "/",
+            "restart_needed": changed and not restarting}
+
+
 def is_service() -> bool:
     return os.environ.get("RASID_SERVICE") == "1"
 

@@ -193,3 +193,33 @@ def test_frontend_scripts_parse():
         if r.returncode != 0:
             bad.append(f"{f.relative_to(REPO)}: {r.stderr.strip().splitlines()[-1]}")
     assert not bad, "\n".join(bad)
+
+
+# ── «طريقة الوصول» في لوحة الأدمن ────────────────────────────────────────
+def test_admin_can_change_the_access_mode(app, config, monkeypatch):
+    from conftest import login_as
+    restarts = []
+    monkeypatch.setattr(access, "request_restart", lambda delay=1.5: restarts.append(delay) or True)
+    monkeypatch.setenv("RASID_ACCESS_RUNNING", access.signature(access.plan()))
+    admin = login_as(app.test_client(), "ax.admin", "admin", reauth=True)
+    d = admin.get("/admin/api/access").get_json()
+    assert d["success"] and d["mode"] == "local" and d["tailscale_command"].startswith("tailscale funnel --bg ")
+    assert d["tls_dir"].endswith("tls") and d["local_url"].startswith("http://127.0.0.1:")
+    bad = admin.post("/admin/api/access", json={"mode": "certificate", "tls_cert_file": "C:/no/c.pem",
+                                                "tls_key_file": "C:/no/k.pem"})
+    assert bad.status_code == 400 and settings.config_value("access_mode", "local") == "local"
+    try:
+        ok = admin.post("/admin/api/access", json={"mode": "tailscale"}).get_json()
+        assert ok["success"] and ok["restarting"] is True and restarts
+        assert settings.config_value("access_mode") == "tailscale"
+        settings.invalidate()
+        assert settings.get("access_mode") == "tailscale"
+    finally:
+        settings.set("access_mode", "local")
+
+
+def test_access_mode_is_admin_only(app):
+    from conftest import login_as
+    viewer = login_as(app.test_client(), "ax.viewer", "viewer")
+    assert viewer.get("/admin/api/access").status_code in (401, 403)
+    assert viewer.post("/admin/api/access", json={"mode": "tailscale"}).status_code in (401, 403)
