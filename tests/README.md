@@ -17,5 +17,6 @@ pytest
 
 ملفات الأساس:
 - `tests/_dbserver.py`: تشغيل وإيقاف السيرفر المؤقت.
-- `tests/fixtures/system_schema.sql`: جداول النظام.
-- `tests/fixtures/legacy_pzone.sql`: بيانات وهمية لاختبارات P-Zone القديمة، وهتتشال في R1.
+- `tests/fixtures/demo_schema.sql`: قاعدة شركة وهمية صغيرة (وحدات، تصنيفات، منتجات بـ Foreign Keys وحذف قابل للاسترجاع، تقويم).
+  جداول راصد نفسها (`rasid_*`) مش هنا — التطبيق بيعملها بنفسه زي أي تثبيت جديد.
+- `tests/conftest.py`: حارس الشبكة، و`login_as` / `ensure_user` (جلسات حقيقية متسجّلة في `rasid_sessions`).

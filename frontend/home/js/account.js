@@ -127,7 +127,7 @@ async function loadActivity(reset) {
         const r = await fetch(`/api/my-activity?limit=30&offset=${_actOffset}`);
         const d = await r.json();
         if (!d.success) { $("acct-body").innerHTML = `<div class="acct-empty">${_esc(d.message || "")}</div>`; return; }
-        const opAr = { insert: "إضافة", update: "تعديل", delete: "حذف" };
+        const opAr = { insert: "إضافة", update: "تعديل", delete: "حذف", create: "جدول جديد", alter: "تعديل بنية الجدول" };
         const rows = d.items.map(it => {
             const op = (it.operation || "").toLowerCase();
             const opLabel = AR() ? (opAr[op] || op) : op;

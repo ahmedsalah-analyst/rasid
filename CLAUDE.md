@@ -4,8 +4,8 @@
 Flask + waitress، وفرونت-إند HTML/CSS/JS عادي (شِل رئيسي + iframes)، وPWA.
 كل تثبيت = شركة واحدة. الترخيص GPLv3.
 
-> `docs/DELIL.md` و`docs/DESIGN.md` لسه بيوصفوا النسخة القديمة (P-Zone) — هيتكتبوا من جديد في R6.
-> المرجع الحالي هو الكود + الملف ده + `tests/README.md`.
+> دليل المستخدم: `docs/DELIL.md` — التصميم التقني: `docs/DESIGN.md` — التغييرات: `CHANGELOG.md`.
+> أي خاصية جديدة: حدّث الدليل والـ CHANGELOG معاها.
 
 ## الأوامر
 

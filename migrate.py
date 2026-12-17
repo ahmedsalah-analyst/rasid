@@ -109,6 +109,27 @@ def create_admin(engine, username: str, password: str, name: str | None = None) 
         return int(res.lastrowid)
 
 
+def reset_password(engine, username: str, password: str, make_admin: bool = False) -> None:
+    """For a locked-out admin: sets a new password, unlocks the account and signs it out
+    everywhere (optionally makes it an admin). Raises ValueError on a weak password or an
+    unknown user."""
+    import bcrypt
+    from core import validate_password_strength
+    ok, msg = validate_password_strength(password)
+    if not ok:
+        raise ValueError(msg)
+    pw_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    with engine.begin() as conn:
+        row = conn.execute(text("SELECT user_id FROM rasid_users WHERE username = :u"), {"u": username}).first()
+        if not row:
+            raise ValueError(f"مفيش مستخدم اسمه «{username}»")
+        conn.execute(text(
+            "UPDATE rasid_users SET password_hash = :p, session_version = session_version + 1, "
+            "failed_attempts = 0, locked_until = NULL" + (", role = 'admin'" if make_admin else "") +
+            " WHERE user_id = :uid"), {"p": pw_hash, "uid": row[0]})
+        conn.execute(text("UPDATE rasid_sessions SET revoked = 1 WHERE user_id = :uid"), {"uid": row[0]})
+
+
 def _engine_or_exit():
     import db_conn
     engine = db_conn.get_engine()

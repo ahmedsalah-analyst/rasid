@@ -116,7 +116,7 @@
             margin-left: var(--sidebar-w, 255px);
             transition: margin-left .22s cubic-bezier(.4,0,.2,1);
             flex: 1;
-            padding: 30px 44px 14px;   /* فراغ بسيط بين الكارت والفوتر اللي تحته */
+            padding: 66px 44px 14px;   /* فوق: مساحة لأزرار الركن الثابتة (اللغة/المساعدة/الثيم) — تحت: فراغ قبل الفوتر */
             height: 100%;
             overflow: hidden;
             display: flex;

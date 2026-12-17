@@ -201,6 +201,9 @@ def workspace_items(username: str = "", role: str = "") -> list:
     items = [{"label": "Data Manager", "label_ar": "إدارة البيانات", "icon": "fa-solid fa-database",
               "url": "/data/", "ready": True}]
     items += [report_links.workspace_item(r) for r in report_links.links_for(username, role)]
+    if role == "admin":
+        items.append({"label": "Admin panel", "label_ar": "لوحة الأدمن", "icon": "fa-solid fa-user-shield",
+                      "url": ADMIN_URL_PREFIX + "/", "ready": True})
     return items
 
 

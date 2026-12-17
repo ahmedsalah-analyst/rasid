@@ -223,3 +223,31 @@ def test_access_mode_is_admin_only(app):
     viewer = login_as(app.test_client(), "ax.viewer", "viewer")
     assert viewer.get("/admin/api/access").status_code in (401, 403)
     assert viewer.post("/admin/api/access", json={"mode": "tailscale"}).status_code in (401, 403)
+
+
+# ── أدمن نسي كلمة المرور ──────────────────────────────────────────────────
+def test_reset_password_unlocks_and_signs_out(app, monkeypatch, capsys):
+    from conftest import login_as, ensure_user
+    import db_conn
+    from sqlalchemy import text
+    uid = ensure_user("rp.admin", "viewer")
+    c = login_as(app.test_client(), "rp.admin", "viewer")
+    with db_conn.get_engine().begin() as conn:
+        conn.execute(text("UPDATE rasid_users SET failed_attempts = 9, locked_until = NOW() + INTERVAL 1 HOUR "
+                          "WHERE user_id = :u"), {"u": uid})
+    answers = iter(["Fresh-Pass-123!", "Fresh-Pass-123!"])
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": next(answers))
+    assert rasid_cli.main(["reset-password", "rp.admin", "--admin"]) == 0
+    assert c.get("/api/me").status_code == 401                              # الجلسة القديمة اتقفلت
+    res = app.test_client().post("/api/login", json={"username": "rp.admin", "password": "Fresh-Pass-123!"})
+    assert res.status_code == 200
+    with db_conn.get_engine().connect() as conn:
+        assert conn.execute(text("SELECT role FROM rasid_users WHERE user_id = :u"), {"u": uid}).scalar() == "admin"
+
+
+def test_reset_password_refuses_weak_or_unknown(monkeypatch):
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": "123")
+    assert rasid_cli.main(["reset-password", "rp.admin"]) == 1
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": "Fresh-Pass-123!")
+    assert rasid_cli.main(["reset-password", "nobody.here"]) == 1
+    assert rasid_cli.main(["reset-password"]) == 2

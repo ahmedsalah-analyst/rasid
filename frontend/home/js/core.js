@@ -34,7 +34,7 @@ export const TRANSLATIONS = {
         noOps:"No operations yet", moreTables:(n) => `+${n} more`,
         hsUsers:"Users", hsTables:"Tables", hsOps7:"Operations (7 days)",
         hsFailed7:"Failed (7 days)", hsRecent:"Recent Activity", hsStats:"Key Metrics",
-        hsIns:"Insert", hsUpd:"Update", hsDel:"Delete", hsEdit:"Edit",
+        hsIns:"Insert", hsUpd:"Update", hsDel:"Delete", hsEdit:"Edit", hsCreate:"New table", hsAlter:"Structure change",
         langBtn:         "عربي",
     },
     ar: {
@@ -58,7 +58,7 @@ export const TRANSLATIONS = {
         noOps:"لسه مفيش عمليات", moreTables:(n) => `و${n} كمان`,
         hsUsers:"المستخدمين", hsTables:"الجداول", hsOps7:"العمليات (7 أيام)",
         hsFailed7:"فشلت (7 أيام)", hsRecent:"آخر النشاط", hsStats:"المؤشرات",
-        hsIns:"إضافة", hsUpd:"تعديل", hsDel:"حذف", hsEdit:"تعديل ملف",
+        hsIns:"إضافة", hsUpd:"تعديل", hsDel:"حذف", hsEdit:"تعديل ملف", hsCreate:"جدول جديد", hsAlter:"تعديل بنية الجدول",
         langBtn:         "English",
     }
 };

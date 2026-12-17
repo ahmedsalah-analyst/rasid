@@ -28,7 +28,7 @@ def test_me_when_logged_in(auth_client):
 
 def test_workspace_has_only_generic_items(auth_client):
     items = auth_client.get("/api/workspace").get_json()["items"]
-    assert [i["url"] for i in items] == ["/data/"]
+    assert [i["url"] for i in items] == ["/data/", "/admin/"]        # لوحة الأدمن للأدمن بس
 
 
 def test_workspace_returns_cost_entry_link(auth_client):

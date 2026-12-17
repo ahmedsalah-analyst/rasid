@@ -114,7 +114,7 @@ export async function loadHomeStats() {
         kpi("⚠️", t("hsFailed7"), Number(s.failed7).toLocaleString(), s.failed7 ? "accent" : ""),
     ].join("");
     $("ws-stats-pop").innerHTML = `<div class="pop-title">📊 ${t("hsStats")}</div><div class="hs-kpis">${kpis}</div>`;
-    const opAr = { INSERT: t("hsIns"), UPDATE: t("hsUpd"), DELETE: t("hsDel"), EDIT: t("hsEdit") };
+    const opAr = { INSERT: t("hsIns"), UPDATE: t("hsUpd"), DELETE: t("hsDel"), EDIT: t("hsEdit"), CREATE: t("hsCreate"), ALTER: t("hsAlter") };
     const recent = (d.recent || []).map(r => `<li>
         <span class="hr-op hr-${_esc((r.op || '').toLowerCase())}">${_esc(opAr[(r.op || '').toUpperCase()] || r.op || '')}</span>
         <span class="hr-tbl">${_esc(r.table || '')}</span>
@@ -168,7 +168,7 @@ export async function loadMine() {
         const li = document.createElement("li"); li.className = "ws-mine-empty";
         li.textContent = t("moreTables")(d.tables_total - d.tables.length); tl.appendChild(li);
     }
-    const opName = { INSERT: t("hsIns"), UPDATE: t("hsUpd"), DELETE: t("hsDel"), EDIT: t("hsEdit") };
+    const opName = { INSERT: t("hsIns"), UPDATE: t("hsUpd"), DELETE: t("hsDel"), EDIT: t("hsEdit"), CREATE: t("hsCreate"), ALTER: t("hsAlter") };
     const ol = $("ws-my-ops"); ol.textContent = "";
     if (!d.recent.length) ol.innerHTML = `<li class="ws-mine-empty">${_esc(t("noOps"))}</li>`;
     d.recent.forEach(r => {
