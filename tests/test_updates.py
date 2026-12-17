@@ -47,3 +47,23 @@ def test_no_internet_is_harmless():
 
 def test_version_parsing():
     assert updates.parse_version("v1.10.2") == (1, 10, 2) and updates.parse_version("latest") is None
+
+
+def test_a_failed_check_is_retried_soon(monkeypatch):
+    """الفشل مايتحفظش 12 ساعة: لو الإصدار اتنشر بعد أول فحص فاشل، التنبيه يظهر بعد 10 دقايق بالكتير."""
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(updates.time, "monotonic", lambda: clock["t"])
+
+    def offline(req, timeout):
+        raise OSError("timed out")
+    monkeypatch.setattr(updates.urllib.request, "urlopen", offline)
+    assert updates.check("0.9.1")["checked"] is False
+    _fake(monkeypatch, "v1.0.0")
+    clock["t"] += 5 * 60
+    assert updates.check("0.9.1")["checked"] is False          # لسه جوّه الـ 10 دقايق
+    clock["t"] += 6 * 60
+    d = updates.check("0.9.1")
+    assert d["newer"] is True and d["latest"] == "v1.0.0"
+    clock["t"] += 3600
+    monkeypatch.setattr(updates.urllib.request, "urlopen", offline)
+    assert updates.check("0.9.1")["newer"] is True               # النجاح بيتحفظ 12 ساعة

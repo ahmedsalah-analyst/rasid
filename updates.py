@@ -1,7 +1,8 @@
 """
 updates.py — «فيه إصدار جديد؟» للوحة الأدمن.
 
-بيسأل صفحة إصدارات راصد على GitHub (إعداد update_check_url) مرة كل 12 ساعة بالكتير، ويقارن
+بيسأل صفحة إصدارات راصد على GitHub (إعداد update_check_url) مرة كل 12 ساعة بالكتير (ولو السؤال فشل
+بيجرّب تاني بعد 10 دقايق بس، مش بعد 12 ساعة)، ويقارن
 رقم آخر إصدار برقم النسخة الشغّالة. الطلب مفيهوش أي بيانات عن الشركة. لو الإنترنت مقفول أو
 الصفحة مش متاحة، النتيجة بتبقى «مقدرناش نتأكد» ومفيش حاجة بتقف.
 """
@@ -15,7 +16,9 @@ import urllib.request
 
 import settings
 
-_TTL = 12 * 3600
+_TTL = 12 * 3600               # نتيجة ناجحة: نسأل تاني بعد 12 ساعة
+_RETRY_TTL = 10 * 60           # فشل (مفيش إنترنت، GitHub بطيء، مفيش إصدار لسه): نجرّب تاني بعد 10 دقايق
+_TIMEOUT = 10
 _cache = {"at": 0.0, "result": None}
 _lock = threading.Lock()
 
@@ -28,15 +31,17 @@ def parse_version(v: str):
 def check(current: str, force: bool = False) -> dict:
     """{"checked": bool, "current", "latest", "newer": bool, "url"}"""
     with _lock:
-        if not force and _cache["result"] and time.monotonic() - _cache["at"] < _TTL:
-            return _cache["result"]
+        res = _cache["result"]
+        ttl = _TTL if res and res.get("checked") else _RETRY_TTL
+        if not force and res and time.monotonic() - _cache["at"] < ttl:
+            return res
     result = {"checked": False, "current": current, "latest": None, "newer": False, "url": None}
     url = settings.get("update_check_url")
     if url:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Rasid-update-check",
                                                        "Accept": "application/vnd.github+json"})
-            with urllib.request.urlopen(req, timeout=5) as r:
+            with urllib.request.urlopen(req, timeout=_TIMEOUT) as r:
                 data = json.loads(r.read().decode("utf-8"))
             latest = data.get("tag_name") or data.get("name")
             cur_v, new_v = parse_version(current), parse_version(latest)

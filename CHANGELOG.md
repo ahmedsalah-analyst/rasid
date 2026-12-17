@@ -2,6 +2,13 @@
 
 All notable changes to Rasid. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- The "new version available" notice could stay hidden for up to 12 hours: a failed check
+  (no internet, slow GitHub, or no release yet) was remembered as long as a successful one.
+  A failed check is now retried after 10 minutes, and the request waits up to 10 seconds.
+
 ## [1.0.0] — 2026-12-17
 
 First release of Rasid as a general product for any company. The earlier one-company
