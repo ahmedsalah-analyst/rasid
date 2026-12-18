@@ -55,12 +55,6 @@ def applied_versions(conn) -> set[str]:
     return {r[0] for r in conn.execute(text(f"SELECT version FROM {TRACKING_TABLE}"))}
 
 
-def pending(engine) -> list[str]:
-    with engine.begin() as conn:
-        done = applied_versions(conn)
-    return [v for v, _ in _steps() if v not in done]
-
-
 def upgrade(engine, log=print) -> list[str]:
     """Applies every pending step; returns the versions applied. Raises on the first failure."""
     applied: list[str] = []

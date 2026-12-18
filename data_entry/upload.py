@@ -1,7 +1,7 @@
 """data_entry/upload.py — routes (نفس الـURLs، تقسيم داخلي)."""
-import io, json, os, tempfile, uuid
-from flask import request, jsonify, session, g, send_file
-from sqlalchemy import text
+import os
+import tempfile
+from flask import request, jsonify, session, g
 import core
 import lookups
 from core import (_db, limiter, logger, _ce_error,

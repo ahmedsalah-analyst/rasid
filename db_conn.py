@@ -245,20 +245,8 @@ def _cols_where(table_name, pred) -> set:
     return {k for k, m in table_info(table_name)["meta"].items() if pred(m)}
 
 
-def get_computed_columns(table_name: str) -> list:
-    return sorted(_cols_where(table_name, lambda m: m["generated"]))
-
-
 def get_numeric_columns(table_name: str) -> set:
     return _cols_where(table_name, lambda m: m["type"] in _NUMERIC_DB_TYPES)
-
-
-def get_int_columns(table_name: str) -> set:
-    return _cols_where(table_name, lambda m: m["type"] in _INT_DB_TYPES)
-
-
-def get_bool_columns(table_name: str) -> set:
-    return _cols_where(table_name, lambda m: m["column_type"].replace(" ", "") == "tinyint(1)")
 
 
 def get_date_columns(table_name: str) -> set:
@@ -601,7 +589,7 @@ def _failed(row_src: dict, line: int, reason: str) -> dict:
     return rec
 
 
-def _prepare_rows(df, info, cols_lower, *, for_update: bool):
+def _prepare_rows(df, info, cols_lower):
     """بيحوّل صفوف الملف لقيم القاعدة حسب نوع كل عمود.
     يرجّع [(line, src_row, {col_lower: value}, empty_cols, reason_or_None)]."""
     meta = info["meta"]
@@ -672,7 +660,7 @@ def upload_dataframe_to_table(df, table_name: str, created_by=None, username: st
     sql = (f"INSERT INTO {q(table_name)} ({', '.join(q(c) for c in sql_cols)}) "
            f"VALUES ({', '.join(f':p{i}' for i in range(len(sql_cols)))})")
 
-    prepared = _prepare_rows(df, info, cols, for_update=False)
+    prepared = _prepare_rows(df, info, cols)
     failed_rows, good = [], []
     for line, src, values, _empty, reason in prepared:
         if reason:
@@ -789,7 +777,7 @@ def update_dataframe_to_table(df, table_name: str, updated_by=None, username: st
         return _result(False, "❌ لا توجد أعمدة قابلة للتحديث في الملف", total, updated=0, skipped=0)
     _log(f"🔄 بدء التحديث لجدول: [{table_name}] — {total} صف (الخلايا الفاضية بتسيب القيمة القديمة)")
 
-    prepared = _prepare_rows(df, info, pk_lower + upd, for_update=True)
+    prepared = _prepare_rows(df, info, pk_lower + upd)
     trg = _has_triggers(table_name)
     failed_rows, plan = [], []
     for line, src, values, empty, reason in prepared:
@@ -905,7 +893,7 @@ def soft_delete_from_dataframe(df, table_name: str, updated_by=None, username: s
     if missing_pk:
         return _result(False, f"❌ عمود المفتاح {missing_pk} غير موجود في الإكسيل", total, deleted=0, not_found=0)
     pk_lower = [c.lower() for c in pk]
-    prepared = _prepare_rows(df, info, pk_lower, for_update=True)
+    prepared = _prepare_rows(df, info, pk_lower)
 
     sets = [f"{q(meta['is_deleted']['name'])} = 1"]
     if "updated_by" in meta:

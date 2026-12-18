@@ -1,10 +1,11 @@
 """data_entry/review.py — نشاط الجدول، سلة المحذوفات، والتراجع عن عمليات الجلسة."""
-import io, json, os, tempfile, uuid
-from flask import request, jsonify, session, g, send_file
+import json
+import uuid
+from flask import request, jsonify, session, g
 from sqlalchemy import text
 import core
-from core import (_db, limiter, logger, _ce_error,
-    login_required, db_required, require_table_action, _filter_allowed_tables)
+from core import (_db, limiter, _ce_error, login_required,
+    db_required, require_table_action)
 from . import bp_data
 from core import server_error
 from ._shared import *   # noqa: F401,F403 (helpers + constants)

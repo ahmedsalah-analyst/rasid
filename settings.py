@@ -208,11 +208,6 @@ def get(key: str):
     return values[key] if key in values else DEFAULTS[key]
 
 
-def get_all() -> dict:
-    values = _load_all()
-    return {k: (values[k] if k in values else d) for k, d in DEFAULTS.items()}
-
-
 def set(key: str, value, conn=None) -> None:   # noqa: A001 (module-level API name)
     """Saves one setting. Pass conn to take part in a caller's transaction."""
     if key not in DEFAULTS:

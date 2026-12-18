@@ -139,7 +139,7 @@ def sql_type(kind: str, values: list) -> str:
             if not _is_num(v):
                 continue
             d = decimal.Decimal(str(round(float(v), 6))).normalize()
-            sign, ds, exp = d.as_tuple()
+            _sign, ds, exp = d.as_tuple()
             frac = max(0, -exp) if isinstance(exp, int) else 0
             scale = max(scale, min(frac, 6))
             digits = max(digits, len(ds) - frac if isinstance(exp, int) else len(ds))

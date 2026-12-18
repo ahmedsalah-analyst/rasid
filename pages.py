@@ -11,7 +11,7 @@ from flask import Blueprint, jsonify, send_from_directory, session, Response
 
 import core
 from core import (
-    BASE_DIR, COST_ENTRY_DIR, limiter, is_logged_in,
+    BASE_DIR, DATA_ENTRY_DIR, limiter, is_logged_in,
     render_versioned_page, SHARED_DIR, IMG_DIR, VENDOR_DIR, HOME_DIR, ADMIN_DIR,
 )
 
@@ -169,7 +169,7 @@ def pwa_service_worker():
 def data_manager_page():
     if not is_logged_in():
         return jsonify({"message": "غير مصرّح"}), 401
-    return render_versioned_page(COST_ENTRY_DIR, "code.html")
+    return render_versioned_page(DATA_ENTRY_DIR, "code.html")
 
 
 @bp_pages.route("/data/<path:filename>")
@@ -177,16 +177,7 @@ def data_manager_page():
 def data_manager_assets(filename):
     if not is_logged_in():
         return jsonify({"message": "غير مصرّح"}), 401
-    return send_from_directory(COST_ENTRY_DIR, filename)
-
-
-# الرابط القديم (/cost-entry/) — تحويل دائم للجديد عشان الـbookmarks والتطبيقات المثبّتة
-@bp_pages.route("/cost-entry/")
-@bp_pages.route("/cost-entry/<path:filename>")
-@limiter.exempt
-def old_data_manager_url(filename=""):
-    from flask import redirect
-    return redirect("/data/" + filename, code=301)
+    return send_from_directory(DATA_ENTRY_DIR, filename)
 
 
 # ── صفحة تقرير: إطار لموقع التقرير + ملء الشاشة + فتح في تبويب جديد ──

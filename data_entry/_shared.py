@@ -1,11 +1,11 @@
 """data_entry/_shared.py — ثوابت + هيلبرز مشتركة بين موديولات الرفع/الصفوف/المراجعة/التعديل/التصدير."""
-import io, json, os, tempfile, uuid
+import json
+import uuid
 from flask import request, jsonify, session, g
 from sqlalchemy import text
 import core
 import lookups
-from core import (_db, limiter, logger, _ce_error,
-    login_required, db_required, require_table_action, _filter_allowed_tables)
+from core import (_db, logger)
 
 _NUMERIC_TYPES = {"int", "bigint", "smallint", "tinyint", "mediumint",
                   "decimal", "double", "float", "numeric"}

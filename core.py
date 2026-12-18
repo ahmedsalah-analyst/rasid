@@ -61,7 +61,7 @@ except Exception:
 # كل الواجهات اتنظّمت تحت frontend/ (الروابط/URLs فضلت زيّها بالظبط — الديسك بس اتنظّم)
 BASE_DIR      = os.path.dirname(os.path.abspath(__file__))
 FRONTEND_DIR  = os.path.join(BASE_DIR, "frontend")
-COST_ENTRY_DIR = os.path.join(FRONTEND_DIR, "data-entry")
+DATA_ENTRY_DIR = os.path.join(FRONTEND_DIR, "data-entry")
 ADMIN_DIR     = os.path.join(FRONTEND_DIR, "admin")
 HOME_DIR      = os.path.join(FRONTEND_DIR, "home")
 SHARED_DIR    = os.path.join(FRONTEND_DIR, "shared")
@@ -187,11 +187,6 @@ def setting(key: str):
         return settings.get(key)
     except Exception:
         return settings.DEFAULTS.get(key)
-
-
-def export_header_color() -> str:
-    """لون هيدر ملفات Excel المصدّرة (openpyxl: hex من غير #)."""
-    return str(setting("color_primary") or "#1F5FD6").lstrip("#").upper()
 
 
 # ── عناصر الـ Workspace (على السيرفر عشان محدش يشوفها إلا لو مسجّل دخول) ──
@@ -367,16 +362,6 @@ def server_error(e, code=500, where=""):
     return jsonify({"success": False, "error_ref": ref,
                     "message": f"حصل خطأ غير متوقّع. لو تكرر، ابعت للدعم رقم المرجع: {ref}"}), code
 
-
-def json_errors(fn):
-    """يلفّ endpoint: أي استثناء غير متوقّع → لوج + ردّ JSON موحّد 500 من غير تفاصيل داخلية."""
-    @functools.wraps(fn)
-    def _wrapped(*args, **kwargs):
-        try:
-            return fn(*args, **kwargs)
-        except Exception as e:
-            return server_error(e, where=fn.__name__)
-    return _wrapped
 
 # ════════════════════════════════════════
 #   المصادقة والصلاحيات

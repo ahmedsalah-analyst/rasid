@@ -58,8 +58,7 @@
     --warning-color: #f59e0b;
     --shadow-sm: var(--pz-shadow-sm);
     --shadow-md: var(--pz-shadow-md);
-    /* --shadow-lg مش هنا عمدًا: pz-loading.css بيستخدمه، وتعريفه عام كان هيغيّر ظل
-       كارت التحميل في reconcile/subcontract — بيتعرّف في صفحات cost/data-entry/admin بس */
+    /* --shadow-lg مش هنا عمدًا: كل صفحة بتعرّفه بنفسها لو محتاجاه */
 }
 
 /* ═══ الثيمات المختارة (5): light(الأزرق الافتراضي) · emerald · violet · sand · dark ═══

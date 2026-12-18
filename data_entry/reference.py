@@ -14,7 +14,7 @@ from flask import request, jsonify, session, send_file
 from sqlalchemy import text
 import core
 import lookups
-from core import _db, limiter, logger, _ce_error, login_required, db_required
+from core import _db, limiter, _ce_error, login_required, db_required
 from . import bp_data
 from core import server_error
 from ._shared import (_editable_columns, _has_audit_triggers,

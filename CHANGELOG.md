@@ -9,6 +9,13 @@ All notable changes to Rasid. Versions follow [Semantic Versioning](https://semv
   (no internet, slow GitHub, or no release yet) was remembered as long as a successful one.
   A failed check is now retried after 10 minutes, and the request waits up to 10 seconds.
 
+### Removed
+- Code nothing used any more: helpers and imports left from earlier versions, seven style
+  and script files from the old report pages, and the `/cost-entry/` redirect (the data
+  manager has been at `/data/` since 1.0.0).
+- `.admin_panel_password_hash`, a file the pre-1.0 code generated locally that was committed
+  by mistake. It belonged to a feature that no longer exists.
+
 ## [1.0.0] — 2026-12-17
 
 First release of Rasid as a general product for any company. The earlier one-company

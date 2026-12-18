@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import ctypes
 import datetime
-import os
 import secrets
 import socket
 import ssl
@@ -105,7 +104,7 @@ class _SERVICE_STATUS(ctypes.Structure):
                                                "checkpoint", "wait_hint")]
 
 
-STOPPED, START_PENDING, STOP_PENDING, RUNNING = 1, 2, 3, 4
+STOPPED, RUNNING = 1, 4             # SERVICE_STOPPED / SERVICE_RUNNING
 
 
 def service_state(name: str) -> int | None:

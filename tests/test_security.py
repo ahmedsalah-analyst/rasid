@@ -122,8 +122,3 @@ def test_static_assets_are_exempt_from_rate_limit(client):
     for _ in range(60):
         res = client.get("/img/logo.png")
         assert res.status_code == 200
-
-
-def test_old_data_manager_url_redirects(client):
-    res = client.get("/cost-entry/", follow_redirects=False)
-    assert res.status_code == 301 and res.headers["Location"].endswith("/data/")
